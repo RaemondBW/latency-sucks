@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1600 1000" preserveAspectRatio="none">
+<defs>
+ <linearGradient id="wall" x2="1" y2=".6"><stop stop-color="#602e42"/><stop offset=".45" stop-color="#38233c"/><stop offset="1" stop-color="#171329"/></linearGradient>
+ <linearGradient id="glass" x2="0" y2="1"><stop stop-color="#5f427a"/><stop offset=".45" stop-color="#df6d77"/><stop offset=".72" stop-color="#ffab72"/><stop offset="1" stop-color="#802e44"/></linearGradient>
+ <linearGradient id="desk" x2=".25" y2="1"><stop stop-color="#9c4c40"/><stop offset=".3" stop-color="#613544"/><stop offset="1" stop-color="#251932"/></linearGradient>
+ <linearGradient id="slat" x2="0" y2="1"><stop stop-color="#361f38"/><stop offset=".86" stop-color="#572d42"/><stop offset="1" stop-color="#cb675d"/></linearGradient>
+ <linearGradient id="pot"><stop stop-color="#a45147"/><stop offset=".25" stop-color="#743a41"/><stop offset="1" stop-color="#341e32"/></linearGradient>
+ <linearGradient id="leaf" x2="1" y2="1"><stop stop-color="#44505a"/><stop offset="1" stop-color="#17192b"/></linearGradient>
+ <linearGradient id="case" x2=".75" y2="1"><stop stop-color="#5d455d"/><stop offset=".3" stop-color="#392b43"/><stop offset="1" stop-color="#171425"/></linearGradient>
+ <radialGradient id="light"><stop stop-color="#ff9657" stop-opacity=".66"/><stop offset="1" stop-color="#ee5952" stop-opacity="0"/></radialGradient>
+ <radialGradient id="cone"><stop stop-color="#151222"/><stop offset=".4" stop-color="#171624"/><stop offset=".8" stop-color="#332941"/><stop offset="1" stop-color="#100d1d"/></radialGradient>
+ <pattern id="blinds" width="340" height="47" patternUnits="userSpaceOnUse"><rect width="340" height="34" fill="url(#slat)"/></pattern>
+ <pattern id="wood" width="340" height="66" patternUnits="userSpaceOnUse"><path d="M0 4h340M0 10h80m24 0h198M64 22h210m-108 4h174m-340 0h105M0 49h206m39 0h95M0 54h47m194 7h99" stroke="#e6926c" opacity=".12" stroke-width="1.5"/></pattern>
+ <pattern id="noise" width="165" height="165" patternUnits="userSpaceOnUse"><path d="M80 0v165M0 62h165" stroke="#eba1b8" opacity=".05" stroke-width="2"/></pattern>
+ <g id="plant"><path d="M103 690Q82 560 38 432M88 680Q100 570 123 420M80 659 2 538M95 653 174 510" stroke="#20202d" stroke-width="6" fill="none"/>
+ <path fill="url(#leaf)" d="M70 550Q-14 550-43 404Q45 429 70 550M80 569Q103 450 39 353Q15 493 80 569M98 563Q88 419 138 383Q154 505 98 563M112 536Q123 440 216 419Q194 503 112 536M82 623Q0 629-36 526Q45 524 82 623M108 617Q111 521 189 509Q181 577 108 617"/>
+ <path fill="#222636" d="M93 644Q77 537 22 511Q20 607 93 644M100 640Q79 551 162 459Q159 583 100 640M89 633Q9 576-33 599Q14 657 89 633"/>
+ <path fill="#c86955" opacity=".5" d="M65 545Q50 450-42 404Q33 455 65 545M83 558Q105 441 39 353Q92 472 83 558"/>
+ <ellipse cx="92" cy="801" rx="100" ry="16" fill="#1b1021" opacity=".75"/>
+ <path fill="url(#pot)" d="M3 637h180l-19 155q-64 20-137 0Z"/>
+ <rect x="-4" y="621" width="193" height="36" rx="7" fill="#502635"/>
+ <rect x="-4" y="621" width="193" height="28" rx="7" fill="url(#pot)"/>
+ <path d="M2 623H88" stroke="#db7251" stroke-width="5"/></g>
+ <g id="speaker">
+ <rect x="-13" width="190" height="329" rx="15" fill="#120f1d"/>
+ <rect width="181" height="323" rx="14" fill="url(#case)" stroke="#72506a" stroke-width="3"/>
+ <circle cx="91" cy="76" r="49" fill="#191422" stroke="#594258" stroke-width="4"/>
+ <circle cx="91" cy="76" r="36" fill="url(#cone)"/>
+ <circle cx="91" cy="76" r="19" fill="url(#case)"/>
+ <circle cx="91" cy="219" r="77" fill="#141120" stroke="#47354d" stroke-width="5"/>
+ <circle cx="91" cy="219" r="66" fill="url(#cone)" stroke="#83505a" stroke-width="3"/>
+ <circle cx="91" cy="219" r="33" fill="url(#case)" stroke="#141222" stroke-width="5"/>
+ <circle cx="151" cy="30" r="4" fill="#ff8a56"/>
+ </g>
+</defs>
+<rect width="1600" height="1000" fill="url(#wall)"/>
+<rect width="1600" height="850" fill="url(#noise)"/>
+<path d="M0 0H505V684H0Z" fill="url(#glass)"/>
+<path d="M0 0H520V685H0Z" fill="url(#blinds)"/>
+<path d="M60 0v520m14-520v560M0 690h490V0" fill="none" stroke="#3a213a" stroke-width="4"/>
+<rect x="490" width="35" height="690" fill="#1e172c"/>
+<rect x="528" width="8" height="709" fill="#a75152"/>
+<ellipse cx="33" cy="445" rx="540" ry="528" fill="url(#light)"/>
+<g transform="translate(1410,-68) rotate(6)">
+ <rect width="307" height="480" fill="#141023"/>
+ <rect x="12" y="12" width="283" height="456" fill="#a0696e"/>
+ <rect x="29" y="29" width="249" height="422" fill="url(#glass)"/>
+ <circle cx="186" cy="259" r="75" fill="#f8ac76"/>
+ <path d="M29 336 83 278 120 320 179 290 278 249V451H29" fill="#644066"/>
+ <path d="M29 389 111 331 142 356 218 317 278 349V451H29" fill="#372746"/>
+ <path d="M29 400 183 378 278 405V451H29" fill="#261c37"/>
+ <path d="M33 160h240M33 167h240M33 179h240" stroke="#fcaf91" opacity=".7" stroke-width="3"/>
+</g>
+<rect y="753" width="1600" height="247" fill="url(#desk)"/>
+<rect y="753" width="1600" height="247" fill="url(#wood)"/>
+<path d="M0 842h1600M0 972h1600" stroke="#1d1026" stroke-width="5" opacity=".6"/>
+<ellipse cx="795" cy="806" rx="660" ry="98" fill="#170e21" opacity=".68"/>
+<path d="M802 783Q1035 906 1190 841T1398 935M658 819Q510 829 646 890" fill="none" stroke="#130f1e" stroke-width="10"/>
+<use xlink:href="#plant" transform="translate(-24,-1)"/>
+<use xlink:href="#speaker" transform="translate(1444,478)"/>
+<g transform="translate(34,839) rotate(-9)">
+ <path d="M3 0H225V149H3z" fill="#150f20"/>
+ <path d="M0 0H225V129H0z" fill="#473046"/>
+ <path d="M0 0H225V117H0z" fill="#8c4850"/>
+ <path d="M11 0v117" stroke="#482638" stroke-width="9"/>
+ <path d="M32 24h92M32 34h121" stroke="#dc8867" stroke-width="4"/>
+ <path d="M52 94 193 27" stroke="#251a30" stroke-width="13" stroke-linecap="round"/>
+ <path d="M55 90 191 25" stroke="#ca7967" stroke-width="2"/>
+</g>
+</svg>

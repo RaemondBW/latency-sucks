@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Latency Sucks — San Francisco Time Trial</title>
+  <meta name="theme-color" content="#201629">
+  <link rel="icon" href="./assets/icon.svg?inline">
+</head>
+<body>
+  <main>
+    <div class="room" aria-hidden="true"></div>
+    <div class="rig">
+      <div class="stand"></div>
+      <div class="monitor">
+        <div class="display">
+          <canvas id="game" aria-label="Three-dimensional time trial on the San Francisco waterfront"></canvas>
+          <div class="shade"></div>
+          <header>
+            <div class="identity">
+              <h1><i class="mark"><i></i><i></i><i></i></i>LATENCY <em>SUCKS</em></h1>
+              <div class="place"><svg viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Zm-5 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z"/></svg>San Francisco, CA</div>
+            </div>
+            <button id="location" aria-expanded="false" aria-controls="routes" title="Change driving location">
+              <span id="flag"></span><span class="where"><small>DRIVING FROM</small><b id="city"></b></span>
+              <span class="ping"><i class="signal"><i></i><i></i><i></i><i></i></i><b id="delay"></b> ms</span>
+              <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+          </header>
+          <div id="checkpoint" hidden></div>
+          <div id="distance" hidden></div>
+          <div id="flash" hidden></div>
+          <div id="stats">
+            <small><svg viewBox="0 0 24 24"><path d="M9 2h6m-3 0v4m6 2 2-2m-8 4v5l3 1"/><circle cx="12" cy="14" r="8"/></svg> RUN TIME</small>
+            <div id="timer">00:00.000</div>
+            <div id="best">BEST <span>--:--.---</span></div>
+          </div>
+          <div id="speed"><div><b>000</b> KM/H</div><div id="rev"></div></div>
+          <button id="drive"><span class="desktopHint">Hold <kbd>W</kbd> or <kbd>↑</kbd> to drive</span><span class="touchHint">Hold to drive</span></button>
+          <div id="touch">
+            <button data-key="left" aria-label="Left">‹</button><button data-key="right" aria-label="Right">›</button>
+            <button data-key="brake" aria-label="Brake">↓</button><button data-key="gas" aria-label="Accelerate">↑</button>
+          </div>
+          <div id="veil" hidden></div>
+          <section id="routes" hidden aria-label="Driving location">
+            <div class="title"><h2>Driving from</h2><button class="close" aria-label="Close">×</button></div>
+            <div class="modes">
+              <button data-mode="remote">Remote drive</button>
+              <button data-mode="ping">Ping only</button>
+              <button data-mode="light">Light speed</button>
+              <button data-mode="zero">Zero lag</button>
+            </div>
+            <div class="list"></div>
+            <div class="details"></div>
+          </section>
+          <section id="result" hidden>
+            <small>SAN FRANCISCO &nbsp; / &nbsp; 1.8 KM</small>
+            <h2>Finish!</h2><strong></strong><p></p>
+            <button id="again">Race again</button>
+            <button id="change">Change location</button>
+          </section>
+          <div id="failure" hidden>WebGL 2 is unavailable. Enable hardware acceleration and reload to race.</div>
+        </div>
+        <div class="chin">
+          <div class="led"></div><div class="vents"></div>
+          <div class="badge">VECTOR <i>•</i> 90</div>
+          <div class="tools">
+            <button id="audio" title="Turn sound on (M)" aria-label="Turn sound on"><svg viewBox="0 0 24 24"><path d="M11 4 5 9H2v6h3l6 5z"/><path id="waves" d="m16 9 6 6m0-6-6 6"/></svg></button>
+            <button id="reset" title="Restart run (R)" aria-label="Restart run"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button>
+            <button id="expand" title="Toggle full view (F)" aria-label="Toggle full view"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
+          </div>
+        </div>
+      </div>
+      <div class="keyboard" aria-hidden="true"></div>
+      <div class="mouse" aria-hidden="true"><i></i></div>
+    </div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

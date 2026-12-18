@@ -1,0 +1,31 @@
+{
+  "name": "latency-sucks",
+  "version": "1.0.0",
+  "description": "A Three.js remote-driving time trial in San Francisco",
+  "scripts": {
+    "test": "node --test",
+    "dev": "vite",
+    "build": "vite build && node scripts/standalone.js",
+    "preview": "vite preview"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RaemondBW/latency-sucks.git"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/RaemondBW/latency-sucks/issues"
+  },
+  "dependencies": {
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@fontsource/racing-sans-one": "^5.3.1",
+    "@fontsource/space-grotesk": "^5.3.1",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.4"
+  }
+}
