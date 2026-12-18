@@ -21,16 +21,27 @@ export const routes = [
 // A wired operator and a cellular car. The SF measurement already includes
 // the car's access network. Each RTT covers both directions exactly once.
 export const carLink = routes.find(route => route.id === 'sf')
-export const videoMs = 20 + 30 + 25 // Capture, encode, decode (scenario estimates).
+export const cameraDefaults = Object.freeze({
+  fps: 30, readout: 10, encode: 30, buffer: 30, decode: 20, display: 8, actuator: 15
+})
+export const physicsHz = 240
 
-export function responseMs(route, mode) {
-  switch (mode) {
-    case 'remote': return (route.id === carLink.id ? 0 : route.rtt) + carLink.rtt + videoMs
-    case 'ping': return route.rtt
-    case 'light': return route.light
-    case 'zero': return 0
-    default: throw new Error('Unknown delay mode')
+// The camera samples actual simulation states. Half a frame is the average
+// wait used in the UI only. Never queue that wait a second time.
+export function timing(route, mode, camera = cameraDefaults) {
+  if (mode === 'remote') {
+    const city = route.id === carLink.id ? 0 : route.rtt
+    const network = city + carLink.rtt
+    const command = network / 2 + camera.actuator
+    const frameWait = 500 / camera.fps
+    const processing = camera.readout + camera.encode + camera.buffer + camera.decode + camera.display
+    const delivery = network / 2 + processing
+    const total = command + frameWait + delivery
+    return {city, network, command, frameWait, processing, delivery, total, fps: camera.fps}
   }
+  const total = {ping: route.rtt, light: route.light, zero: 0}[mode]
+  if (total === undefined) throw new Error('Unknown delay mode')
+  return {command: total, delivery: 0, frameWait: 0, total, fps: 0}
 }
 
 export const finish = 1800
@@ -117,6 +128,52 @@ export class Race {
     if(this.s>=finish){
       this.s=finish
       this.done=true
+    }
+  }
+}
+
+// Hold the data needed to render a frame, including a copy of the controls.
+// The renderer can then draw the delivered view without storing GPU images.
+function capture(car) {
+  const {s,x,slip,speed,yaw,boost,impact,checkpoint,time,elapsed,done,input} = car
+  return {s,x,slip,speed,yaw,boost,impact,checkpoint,time,elapsed,done,input:{...input}}
+}
+
+export class Drive {
+  constructor(profile) {
+    this.car = new Race(profile.command)
+    this.tick = 0
+    this.screen = capture(this.car)
+    this.configure(profile)
+  }
+
+  configure(profile) {
+    // Preserve the last visible frame while the new stream fills. Updating
+    // menu settings must never expose a future frame or replay older frames.
+    if (this.screen === this.car) this.screen = capture(this.car)
+    this.profile = profile
+    this.car.changeDelay(profile.command)
+    this.frames = []
+    this.finalCaptured = false
+    if (!profile.fps) this.screen = this.car
+  }
+
+  step() {
+    if (this.screen.done) return
+    const {car,profile} = this
+    this.tick++
+    car.step(1 / physicsHz)
+    if (!profile.fps || car.start === null) return
+
+    // Keep the receiver clock ticking after the car crosses the finish until
+    // the operator sees the final camera frame.
+    const now = this.tick * 1000 / physicsHz
+    if (!this.finalCaptured && this.tick % (physicsHz / profile.fps) === 0) {
+      this.frames.push({arrives: now + profile.delivery, frame: capture(car)})
+      this.finalCaptured = car.done
+    }
+    while (this.frames.length && this.frames[0].arrives <= now) {
+      this.screen = this.frames.shift().frame
     }
   }
 }

@@ -1,5 +1,5 @@
 import './style.css'
-import {Race,routes,responseMs,carLink,videoMs} from './simulation.js'
+import {Drive,routes,timing,carLink,cameraDefaults,physicsHz} from './simulation.js'
 import {createRenderer} from './render.js'
 
 const $=s=>document.querySelector(s)
@@ -14,14 +14,34 @@ let route=routes.find(r=>r.id===storage.get('route'))||routes.find(r=>r.id==='mn
 const labels={remote:'REMOTE DRIVE',ping:'PING ONLY',light:'LIGHT SPEED',zero:'ZERO LAG'}
 const savedMode=storage.get('responseMode')
 let mode=Object.hasOwn(labels,savedMode)?savedMode:'remote'
-const delay=(r=route)=>responseMs(r,mode)
-const ms=r=>mode==='light'?delay(r).toFixed(1):Math.round(delay(r))
-const bestKey=()=>mode==='zero'?'zero':mode+route.id
+const stages=[
+  ['readout','Sensor readout',50],
+  ['encode','Video encoding',100],
+  ['buffer','Jitter buffer',200],
+  ['decode','Video decoding',100],
+  ['display','Display delay',50],
+  ['actuator','Actuation',100]
+]
+const camera={...cameraDefaults}
+try {
+  const saved=JSON.parse(storage.get('camera'))
+  if(saved?.fps===60)camera.fps=60
+  for(const [key,,max] of stages){
+    const value=saved?.[key]
+    if(Number.isInteger(value)&&value>=0&&value<=max)camera[key]=value
+  }
+}catch{/* Keep defaults for invalid browser data. */}
+const profile=(r=route)=>timing(r,mode,camera)
+const ms=r=>mode==='light'?profile(r).total.toFixed(1):Math.round(profile(r).total)
+function bestKey(){
+  if(mode==='remote')return ['camera',route.id,...Object.values(camera)].join('-')
+  return mode==='zero'?'zero':mode+route.id
+}
 const format=value=>{
   const n=Math.floor(value)
   return [Math.floor(n/60000),Math.floor(n/1000)%60].map(v=>String(v).padStart(2,'0')).join(':')+'.'+String(n%1000).padStart(3,'0')
 }
-let race=new Race(delay()),render,dirty=true,previous=performance.now(),debt=0
+let drive=new Drive(profile()),render,dirty=true,previous=performance.now(),debt=0
 let flashUntil=0
 try{render=createRenderer($('#game'))}catch(error){$('#failure').hidden=false;console.error(error)}
 const controls={KeyW:'gas',ArrowUp:'gas',KeyA:'left',ArrowLeft:'left',KeyS:'brake',ArrowDown:'brake',KeyD:'right',ArrowRight:'right'}
@@ -42,14 +62,14 @@ for(const row of keys){
   $('.keyboard').append(el)
 }
 function press(source,key,down){
-  if(!$('#veil').hidden||race.done)return
+  if(!$('#veil').hidden||drive.car.done)return
   const active=()=>[...held.values()].includes(key)
   const was=active()
   if(down)held.set(source,key)
   else held.delete(source)
   if(was===active())return
   // Include time since the last physics tick so a slow frame cannot erase input lag.
-  race.send(key,down,Math.min(250,Math.max(0,performance.now()-previous))+debt*1000)
+  drive.car.send(key,down,Math.min(250,Math.max(0,performance.now()-previous))+debt*1000)
   all('[data-key="'+key+'"]').forEach(el=>el.classList.toggle('pressed',down))
 }
 function release(){
@@ -69,7 +89,9 @@ for(const el of all('#touch button,#drive')){
 }
 function restart(){
   release()
-  race=new Race(delay())
+  drive=new Drive(profile())
+  debt=0
+  $('#camera').hidden=true
   $('#veil').hidden=$('#routes').hidden=$('#result').hidden=true
   $('#location').setAttribute('aria-expanded','false')
   flashUntil=0
@@ -80,44 +102,51 @@ function restart(){
 }
 function showBest(){
   const best=storage.get(bestKey())
-  $('#best span').textContent=race.mixed?'MIXED RUN':best?format(+best):'--:--.---'
+  $('#best span').textContent=drive.car.mixed?'MIXED RUN':best?format(+best):'--:--.---'
 }
 function finishRun(){
   release()
   const prev=Number(storage.get(bestKey()))
-  const record=!race.mixed&&(!prev||prev>race.elapsed)
-  if(record)storage.set(bestKey(),race.elapsed)
+  const record=!drive.car.mixed&&(!prev||prev>drive.car.elapsed)
+  if(record)storage.set(bestKey(),drive.car.elapsed)
   showBest()
-  $('#result strong').textContent=format(race.elapsed)
-  $('#result p').textContent=race.mixed?'Mixed settings · Unranked':route.city+' · '+ms(route)+' ms · '+(record?'Personal best':'Best '+format(prev))
+  $('#result strong').textContent=format(drive.car.elapsed)
+  $('#result p').textContent=drive.car.mixed?'Mixed settings · Unranked':route.city+' · '+ms(route)+' ms · '+(record?'Personal best':'Best '+format(prev))
   $('#veil').hidden=$('#result').hidden=false
   $('#again').focus({preventScroll:true})
 }
 function openMenu(){
   release()
+  $('#camera').hidden=true
   $('#veil').hidden=$('#routes').hidden=false
+  $('#routes').scrollTop=0
   $('#result').hidden=true
   $('#location').setAttribute('aria-expanded','true')
   $('.close').focus({preventScroll:true})
 }
 function closeMenu(){
+  $('#camera').hidden=true
   $('#routes').hidden=true
   $('#location').setAttribute('aria-expanded','false')
-  if(race.done)restart()
+  if(drive.screen.done)restart()
   else $('#veil').hidden=true
   previous=performance.now()
 }
+let currentKey=bestKey()
 function sync(){
-  if(race.start!==null&&(storage.get('route')!==route.id||storage.get('responseMode')!==mode))race.mixed=true
+  const changed=currentKey!==bestKey()
+  if(changed && drive.car.start!==null)drive.car.mixed=true
+  currentKey=bestKey()
   storage.set('route',route.id)
   storage.set('responseMode',mode)
-  race.changeDelay(delay())
+  if(changed)drive.configure(profile())
+  const {total,command,delivery,frameWait,network,city}=drive.profile
   showBest()
   $('#flag').textContent=route.flag
   $('#city').textContent=route.city
   $('#delay').textContent=ms(route)
-  $('.where small').textContent=labels[mode]
-  $('.ping').style.color=delay()<45?'#64efba':delay()<110?'#ffda7c':'#ffa464'
+  $('.where small').textContent=mode==='remote'?'REMOTE · '+camera.fps+' FPS':labels[mode]
+  $('.ping').style.color=total<45?'#64efba':total<110?'#ffda7c':'#ffa464'
   all('.modes button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===mode))
   $('.list').replaceChildren()
   for(const r of routes){
@@ -128,11 +157,25 @@ function sync(){
     $('.list').append(row)
   }
   const local=route.id===carLink.id
+  $('#tune').hidden=mode!=='remote'
   if(mode==='remote'){
-    const cityLink=local?'':Math.round(route.rtt)+' ms city ping + '
+    const video=delivery+frameWait
     $('.details').innerHTML='<div>Estimated response<b>'+ms(route)+' ms</b></div>'+
-      cityLink+carLink.rtt+' ms car 5G + '+videoMs+' ms video.<br>'+
-      'Wired driver · Car on <a href="'+carLink.source+'" target="_blank" rel="noopener">San Francisco 5G</a>'
+      Math.round(command)+' ms to act · '+Math.round(video)+' ms to see the result'
+    $('#tune span').textContent=camera.fps+' FPS'
+    $('.estimate span').textContent=route.city+' · Avg. response'
+    $('.estimate b').textContent=ms(route)+' ms'
+    $('.timebar i').style.width=(100*command/total)+'%'
+    $('.legs span').textContent='Control '+command.toFixed(1)+' ms'
+    $('.legs span:last-child').textContent='Video '+video.toFixed(1)+' ms'
+    const cityLink=local?'':'<a href="'+route.source+'" target="_blank" rel="noopener">'+Math.round(city)+' ms city</a> + '
+    $('#linkInfo').innerHTML=cityLink+'<a href="'+carLink.source+'" target="_blank" rel="noopener">'+carLink.rtt+' ms car 5G</a> · '+(network/2).toFixed(1)+' ms each way'
+    all('[data-fps]').forEach(button=>button.setAttribute('aria-pressed',+button.dataset.fps===camera.fps))
+    $('#wait').textContent=frameWait.toFixed(1)+' ms avg. wait'
+    for(const [key] of stages){
+      $('#'+key).value=camera[key]
+      $('#'+key+'Value').textContent=camera[key]+' ms'
+    }
     return
   }
   const description=mode==='zero'?'No simulated delay. Use this as a baseline.':
@@ -141,10 +184,34 @@ function sync(){
     ' <a href="'+route.source+'" target="_blank" rel="noopener">Source</a> Full round-trip delay simulates sending controls and seeing the response.'
   $('.details').innerHTML='<div>'+Math.round(route.km).toLocaleString('en-US')+' km to SF<b>'+route.light.toFixed(1)+' ms at light speed</b></div>'+description
 }
+function changeCamera(update){
+  Object.assign(camera,update)
+  storage.set('camera',JSON.stringify(camera))
+  sync()
+}
+for(const [key,name,max] of stages){
+  const row=document.createElement('label')
+  row.innerHTML='<span>'+name+'</span><input type="range" min="0" max="'+max+'" id="'+key+'"><output id="'+key+'Value" for="'+key+'"></output>'
+  $('#stages').append(row)
+  $('#'+key).oninput=e=>changeCamera({[key]:+e.target.value})
+}
+all('[data-fps]').forEach(button=>button.onclick=()=>changeCamera({fps:+button.dataset.fps}))
+$('#defaults').onclick=()=>changeCamera(cameraDefaults)
+$('#tune').onclick=()=>{
+  $('#routes').hidden=true
+  $('#camera').hidden=false
+  $('#camera').scrollTop=0
+  $('#back').focus({preventScroll:true})
+}
+$('#back').onclick=()=>{
+  $('#camera').hidden=true
+  $('#routes').hidden=false
+  $('#tune').focus()
+}
 all('.modes button').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;sync()})
 $('#location').onclick=$('#change').onclick=openMenu
 $('.close').onclick=closeMenu
-$('#veil').onclick=()=>{if(!$('#routes').hidden)closeMenu()}
+$('#veil').onclick=()=>{if($('#result').hidden)closeMenu()}
 $('#reset').onclick=$('#again').onclick=restart
 $('#expand').onclick=()=>{$('main').classList.toggle('full');dirty=true}
 let audio,osc,gain,sound=false
@@ -169,13 +236,14 @@ window.addEventListener('keydown',e=>{
   if(e.altKey||e.metaKey||e.ctrlKey)return
   const code=e.code
   if(controls[code]){
-    if(!$('#routes').hidden)return
+    if(!$('#veil').hidden)return
     e.preventDefault()
     if(!e.repeat)press(code,controls[code],true)
   }else if(!e.repeat){
     if(code==='Escape'){
-      if(!$('#routes').hidden)closeMenu()
-      else if(race.done)restart()
+      if(!$('#camera').hidden)$('#back').click()
+      else if(!$('#routes').hidden)closeMenu()
+      else if(drive.screen.done)restart()
       else{$('main').classList.remove('full');dirty=true}
     }
     if(code==='KeyR')restart()
@@ -197,39 +265,43 @@ const rev=Array.from({length:16},()=>{
   return i
 })
 function hud(){
-  const active=race.start!==null
+  const active=drive.car.start!==null
   $('#drive').style.visibility=active?'hidden':''
-  $('#timer').textContent=format(race.elapsed)
-  $('#speed b').textContent=String(Math.round(race.speed*3.6)).padStart(3,'0')
+  $('#timer').textContent=format(drive.screen.elapsed)
+  $('#speed b').textContent=String(Math.round(drive.screen.speed*3.6)).padStart(3,'0')
   $('#checkpoint').hidden=!active
-  $('#checkpoint').textContent='CP 0'+Math.min(3,race.checkpoint)+' / 03'
-  $('#flash').hidden=race.time>=flashUntil
+  $('#checkpoint').textContent='CP 0'+Math.min(3,drive.screen.checkpoint)+' / 03'
+  $('#flash').hidden=drive.screen.time>=flashUntil
   $('#distance').hidden=!active
-  $('#distance').textContent=(race.speed*race.delay/1000).toFixed(1)+' m before response'
-  rev.forEach((el,i)=>el.classList.toggle('on',i<=race.speed/5))
+  $('#distance').textContent=(drive.screen.speed*drive.profile.total/1000).toFixed(1)+' m before response'
+  rev.forEach((el,i)=>el.classList.toggle('on',i<=drive.screen.speed/5))
 }
 function frame(now){
   const dt=Math.min(.25,(now-previous)/1000)
   previous=now
   if($('#veil').hidden&&!document.hidden){
-    const prev=race.checkpoint,boost=race.boost
+    const lastFrame=drive.screen
+    const prev=lastFrame.checkpoint,boost=lastFrame.boost
     debt+=Math.max(0,dt)
-    while(debt>=1/240){
-      race.step(1/240)
-      debt-=1/240
+    while(debt>=1/physicsHz){
+      drive.step()
+      debt-=1/physicsHz
     }
-    if(prev!==race.checkpoint||(!boost&&race.boost)){
-      $('#flash').textContent=race.boost?'BOOST':'CHECKPOINT  0'+race.checkpoint
-      flashUntil=race.time+900
+    if(prev!==drive.screen.checkpoint||(!boost&&drive.screen.boost)){
+      $('#flash').textContent=drive.screen.boost?'BOOST':'CHECKPOINT  0'+drive.screen.checkpoint
+      flashUntil=drive.screen.time+900
     }
-    if(race.start!==null){dirty=true;hud()}
-    if(race.done)finishRun()
+    if(drive.car.start!==null){
+      if(!drive.profile.fps || drive.screen!==lastFrame)dirty=true
+      hud()
+    }
+    if(drive.screen.done)finishRun()
   }
   if(audio){
-    osc.frequency.setTargetAtTime(44+race.speed*2.1+(race.speed%17)*3.1,audio.currentTime,.06)
-    gain.gain.setTargetAtTime(sound&&$('#veil').hidden&&!document.hidden?(race.input.gas?.13:.04):0,audio.currentTime,.06)
+    osc.frequency.setTargetAtTime(44+drive.screen.speed*2.1+(drive.screen.speed%17)*3.1,audio.currentTime,.06)
+    gain.gain.setTargetAtTime(sound&&$('#veil').hidden&&!document.hidden?(drive.screen.input.gas?.13:.04):0,audio.currentTime,.06)
   }
-  if(dirty&&render){render(race);dirty=false}
+  if(dirty&&render){render(drive.screen);dirty=false}
   requestAnimationFrame(frame)
 }
 sync()

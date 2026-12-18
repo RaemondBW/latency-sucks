@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {Race, routes, finish, boosts, halfWidth, responseMs} from '../src/simulation.js'
+import {Race, routes, finish, boosts, halfWidth, timing, Drive, cameraDefaults, physicsHz} from '../src/simulation.js'
 import {readFileSync} from 'node:fs'
 
 test('snapshot medians and vacuum floor',()=>{
@@ -19,27 +19,91 @@ test('snapshot medians and vacuum floor',()=>{
   assert.equal(routes.find(r=>r.id==='mnl').light.toFixed(1),'74.8')
 })
 
-test('remote drive includes SF cellular once per round trip and preserves comparison modes',()=>{
+const manila=routes.find(r=>r.id==='mnl')
+const tickMs=1000/physicsHz
+
+test('control and video share one round trip including the SF cellular hop',()=>{
   for(const route of routes){
     const network=route.id==='sf'?28:route.rtt+28
-    assert.equal(responseMs(route,'remote'),network+75)
-    assert.equal(responseMs(route,'ping'),route.rtt)
-    assert.equal(responseMs(route,'light'),route.light)
-    assert.equal(responseMs(route,'zero'),0)
+    const profile=timing(route,'remote')
+    assert.equal(profile.command,network/2+15)
+    assert.equal(profile.delivery,network/2+10+30+30+20+8)
+    assert.ok(Math.abs(profile.total-(network+15+98+500/30))<1e-6)
+    assert.equal(timing(route,'ping').total,route.rtt)
+    assert.equal(timing(route,'light').total,route.light)
+    assert.equal(timing(route,'zero').total,0)
   }
 })
 
-test('the car responds to press and release within one physics step of the modeled delay',()=>{
-  for(const [city,expected] of [['sf',103],['mex',166.743],['mnl',260.428]]){
-    const r=new Race(responseMs(routes.find(route=>route.id===city),'remote'))
-    for(const down of [true,false]){
-      const sent=r.time
-      r.send('gas',down)
-      while(r.time-sent<expected && !!r.input.gas!==down) r.step(1/240)
-      assert.equal(r.input.gas,down)
-      assert.ok(r.time-sent>=expected && r.time-sent<expected+1000/240)
+test('controls and releases reach the car first and appear on the next delivered frame',()=>{
+  for(const fps of [30,60]){
+    const profile=timing(manila,'remote',{...cameraDefaults,fps})
+    // Exercise every phase between a key press and a camera exposure.
+    for(let phase=0;phase<physicsHz/fps;phase++){
+      const d=new Drive(profile)
+      for(let i=0;i<phase;i++)d.step()
+      for(const down of [true,false]){
+        const sent=d.car.time
+        d.car.send('gas',down)
+        while(!!d.car.input.gas!==down && d.car.time-sent<500)d.step()
+        const acted=d.car.time
+        assert.ok(acted>=sent+profile.command && acted<sent+profile.command+tickMs)
+        assert.equal(!!d.screen.input.gas,!down)
+        while(!!d.screen.input.gas!==down && d.car.time-sent<500)d.step()
+        assert.equal(d.screen.input.gas,down)
+        assert.ok(d.screen.time>=acted && d.screen.time<acted+1000/fps)
+        const age=d.car.time-d.screen.time
+        assert.ok(age>=profile.delivery && age<profile.delivery+tickMs)
+      }
     }
   }
+})
+
+test('buffering adds exactly 100 ms of video delay without changing vehicle motion',()=>{
+  const fast=new Drive(timing(manila,'remote'))
+  const slow=new Drive(timing(manila,'remote',{...cameraDefaults,buffer:130}))
+  for(const drive of [fast,slow])drive.car.send('gas',true)
+  const history=[]
+  for(let i=0;i<physicsHz*2;i++){
+    fast.step()
+    slow.step()
+    assert.equal(fast.car.s,slow.car.s)
+    history.push(fast.screen.s)
+    if(i>=24)assert.equal(slow.screen.s,history[i-24])
+  }
+  assert.ok(slow.screen.s<fast.screen.s)
+})
+
+test('switching modes flushes queued frames without revealing a future state',()=>{
+  const d=new Drive(timing(manila,'remote'))
+  d.car.send('gas',true)
+  for(let i=0;i<physicsHz;i++)d.step()
+  const seen=d.screen.s
+  assert.ok(d.car.s>seen)
+  d.configure(timing(manila,'remote',{...cameraDefaults,buffer:200}))
+  for(let i=0;i<40;i++)d.step()
+  assert.equal(d.screen.s,seen)
+  d.configure(timing(manila,'zero'))
+  assert.equal(d.screen.s,d.car.s)
+  assert.equal(d.frames.length,0)
+  d.configure(timing(manila,'remote'))
+  const frozen=d.screen.s
+  d.step()
+  assert.equal(d.screen.s,frozen)
+})
+
+test('race clock stops at the car and the result waits for the finish frame',()=>{
+  const d=new Drive(timing(manila,'remote'))
+  d.car.send('gas',true)
+  for(let i=0;i<physicsHz*60 && !d.car.done;i++)d.step()
+  assert.equal(d.car.done,true)
+  const finishTime=d.car.elapsed
+  assert.equal(d.screen.done,false)
+  for(let i=0;i<physicsHz && !d.screen.done;i++)d.step()
+  assert.ok(d.screen.done)
+  assert.equal(d.screen.elapsed,finishTime)
+  assert.equal(d.screen.s,finish)
+  assert.equal(d.frames.length,0)
 })
 
 test('every control edge is delayed, including the offset since the last frame',()=>{

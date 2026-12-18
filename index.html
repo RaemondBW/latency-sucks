@@ -21,7 +21,7 @@
               <h1><i class="mark"><i></i><i></i><i></i></i>LATENCY <em>SUCKS</em></h1>
               <div class="place"><svg viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Zm-5 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z"/></svg>San Francisco, CA</div>
             </div>
-            <button id="location" aria-expanded="false" aria-controls="routes" title="Change driving location">
+            <button id="location" aria-expanded="false" aria-controls="routes" title="Driving location and camera settings">
               <span id="flag"></span><span class="where"><small>DRIVING FROM</small><b id="city"></b></span>
               <span class="ping"><i class="signal"><i></i><i></i><i></i><i></i></i><b id="delay"></b> ms</span>
               <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
@@ -52,6 +52,24 @@
             </div>
             <div class="list"></div>
             <div class="details"></div>
+            <button id="tune" aria-controls="camera">
+              <svg viewBox="0 0 24 24"><rect x="2" y="5" width="13" height="14" rx="3"/><path d="M15 10l7-4v12l-7-4"/></svg>
+              Camera &amp; controls <span></span>
+            </button>
+          </section>
+          <section id="camera" hidden aria-label="Camera and controls">
+            <div class="title"><h2>Camera &amp; controls</h2><button id="back">Done</button></div>
+            <div class="estimate"><span></span><b></b></div>
+            <div class="timebar" aria-hidden="true"><i></i><i></i></div>
+            <div class="legs"><span></span><span></span></div>
+            <div id="linkInfo"></div>
+            <div class="cadence">
+              <span>Camera rate</span>
+              <button data-fps="30">30 FPS</button><button data-fps="60">60 FPS</button>
+              <output id="wait"></output>
+            </div>
+            <div id="stages"></div>
+            <div class="foot"><span>Estimated delays in milliseconds</span><button id="defaults">Reset defaults</button></div>
           </section>
           <section id="result" hidden>
             <small>SAN FRANCISCO &nbsp; / &nbsp; 1.8 KM</small>

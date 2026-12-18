@@ -6,20 +6,26 @@ A Three.js arcade time trial on a 1.8 km fictional San Francisco waterfront cour
 
 ## Play
 
-[Play Latency Sucks on GitHub Pages](https://raemondbw.github.io/latency-sucks/) in a WebGL 2 browser. To play offline, save the page as HTML only or open a local build of `dist/index.html`.
+[Play Latency Sucks on GitHub Pages](https://raemond.com/latency-sucks/) in a WebGL 2 browser. To play offline, save the page as HTML only or open a local build of `dist/index.html`.
 
 - Hold **W** or **↑** to accelerate. Steer with **A/D** or **←/→**. Brake with **S** or **↓**.
 - Press **R** to restart, **M** for sound, and **F** to toggle the enlarged view. Touch controls appear on phones.
 - Select the location in the top right to pause and change city or delay mode. The clock starts on the first throttle press, including the initial delay. A change of settings during a run disqualifies it from personal bests.
-- The bottom readout estimates how far the car would move at its current speed during one response delay. Browser storage keeps best times for each location and mode, with one shared zero-lag baseline.
+- The bottom readout estimates how far the car would move at its current speed during one response delay. Browser storage keeps best times for each location, mode and camera configuration, with one shared zero-lag baseline.
 
 ## What the delay means
 
-**Remote drive** is the default. The driver has a wired connection and the car uses 5G in San Francisco. The estimated input-to-visible-response delay includes the city-to-city round-trip time (RTT), one 28 ms cellular RTT for the car, and 75 ms for video processing. The local SF run skips the city-to-city hop. Manila totals about 260 ms, Mexico City 167 ms, and local SF 103 ms.
+**Remote drive** is the default. Open the location menu and select **Camera & controls** to adjust the car's response and the video feed. Settings persist locally. The default estimate is about 315 ms for Manila, 221 ms for Mexico City and 158 ms for San Francisco.
 
-The 28 ms cellular proxy comes from the SF phone test below. The video budget assumes 20 ms for capture, 30 ms for encoding and 25 ms for decoding, within the illustrative ranges in [this teleoperation review, section 4.4](https://www.mdpi.com/1424-8220/24/12/3957). These totals are scenario estimates. Both the outgoing control and incoming video are covered by each RTT.
+The driver is wired and the car uses 5G in San Francisco. The model adds a 28 ms regional cellular round trip to the city-to-city ping, skipping the city hop for SF. It divides the resulting network time evenly between the two directions.
 
-The game queues every control press and release for the combined delay at 240 physics steps per second. Fixed delays keep runs comparable. The model omits variable network jitter, packet loss, and actuator lag. Browser rendering and hardware add their own delay.
+1. **Control.** Each press or release takes one network leg plus 15 ms of simulated actuation to reach the car. Physics runs at 240 Hz.
+2. **Capture.** The camera samples the car and track at 30 or 60 FPS. At 30 FPS the next frame can take up to 33.3 ms, averaging 16.7 ms. The game captures on a schedule, so this wait varies with the timing of each input.
+3. **Video.** Each snapshot waits for sensor readout (10 ms), encoding (30 ms), the return network leg, a jitter buffer (30 ms), decoding (20 ms) and display (8 ms). The monitor, speedometer, checkpoint cues and sound follow delivered frames. The clock stops when the car finishes and the results appear with the finish frame.
+
+For example, Manila's 185.4 ms combined network RTT gives about 107.7 ms from input to actuation and an average 207.4 ms from actuation to visible feedback. The menu displays their sum. Try increasing only the jitter buffer by 100 ms to see how much harder it is to steer with older images.
+
+The adjustable stage delays are illustrative estimates. See [this teleoperation review, section 4.4](https://www.mdpi.com/1424-8220/24/12/3957) for the components of real systems. The game simulates timing with snapshots of vehicle state. It does not run a video codec, randomize network conditions or simulate packet loss. Browser refresh and device performance can add further delay.
 
 **Ping only** uses the original historical RTT measurements below, without extra video or cellular overhead.
 

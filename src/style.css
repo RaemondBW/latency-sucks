@@ -167,3 +167,42 @@ main.full:has(#veil:not([hidden])) .chin{display:none}
  kbd{font-size:3cqw;line-height:4cqw;min-width:4cqw}
  #distance{bottom:11%;font-size:2.9cqw}
 }
+#tune{display:flex;align-items:center;gap:.6em;background:#ffffff0e;border:1px solid #ffffff20;padding:.65em .85em;border-radius:.6em;width:100%;margin-top:.7em}
+#tune svg,#tune span,#defaults,#linkInfo a{color:#ffa26e}
+#tune span{margin-left:auto;font:500 .92em 'IBM Plex Mono',monospace}
+#tune:hover{background:#ffffff1a}
+#camera{top:3%;right:2%;width:min(34em,96%);max-height:94%;padding:1.2em 1.35em}
+#back,.cadence button[aria-pressed=true]{background:#ff894e;color:#20192b}
+#back,.cadence button{border-radius:.5em;padding:.5em .9em}
+.estimate,.legs,.cadence,.foot{display:flex;align-items:center;justify-content:space-between}
+.estimate{margin:.9em 0 .35em}
+.estimate b{font:italic 700 1.9em 'Barlow Condensed'}
+.timebar{display:flex;gap:3px;height:.48em;border-radius:1em;overflow:hidden}
+.timebar i:first-child{background:#ffa26e}
+.timebar i:last-child{flex:1;background:#64e6cd}
+.legs{margin:.5em 0;font:500 .94em 'IBM Plex Mono',monospace;color:#ffb287}
+.legs span:last-child{color:#77e9d5}
+#linkInfo,.foot,.cadence output{color:#c6bfd1;font-size:.9em}
+.cadence{margin:.9em 0 .2em;padding:.9em 0 .6em;border-top:1px solid #ffffff26;gap:.4em}
+.cadence button{background:#100f1f;font-size:.87em;white-space:nowrap}
+.cadence span{margin-right:auto}
+#stages label{display:grid;grid-template-columns:9em auto 4.5em;align-items:center;gap:.6em;min-height:2.6em}
+#stages input{accent-color:#ff9557;width:100%;margin:0;cursor:pointer}
+#stages output{text-align:right;font:500 .95em 'IBM Plex Mono',monospace}
+.foot{border-top:1px solid #ffffff26;margin-top:.5em;padding-top:.85em}
+@media(max-width:480px){
+ .cadence{flex-wrap:wrap}
+ .cadence output{width:100%}
+ #stages label{grid-template-columns:8em auto 4.1em;min-height:2.85em}
+}
+@media(max-height:780px) and (orientation:landscape){
+ #routes .list button{padding-block:.25em}
+ #camera{padding-block:.85em}
+ #stages label{min-height:2.38em}
+}
+@media(max-width:380px) and (max-height:780px){
+ #routes .list button{padding-block:.24em}
+ #routes .details{margin-top:.25em;padding-top:.4em}
+ #camera{padding-block:.8em}
+ #stages label{min-height:2.65em}
+}
