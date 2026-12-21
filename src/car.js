@@ -1,9 +1,9 @@
 import * as T from 'three'
 import {batch,V} from './world.js'
 
-export function buildCar(){
+export function buildCar({paint=0xff4422,bright=0xff692f,accent=0xf59837}={}){
   const car=new T.Group(),b=batch(),wheels=[]
-  const paint=0xff4422, bright=0xff692f, carbon=0x201d2e, ink=0x111320, silver=0xbfc0bd,white=0xfff0d4
+  const carbon=0x201d2e, ink=0x111320, silver=0xbfc0bd,white=0xfff0d4
   const box=(x,y,z,w,h,d,c)=>b.box(V(x,y,z),w,h,d,c)
   function hull(rings,color){
     let prev
@@ -48,7 +48,7 @@ export function buildCar(){
         wheel.add(stripe)
       }
       for(const side of [-1,1]){
-        for(const [rad,color,offset] of [[.91,0x171420,0],[.82,0xf59837,.003],[.77,0x151421,.005],[.55,0x535366,.008],[.3,0x171725,.01]]){
+        for(const [rad,color,offset] of [[.91,0x171420,0],[.82,accent,.003],[.77,0x151421,.005],[.55,0x535366,.008],[.3,0x171725,.01]]){
           const rim=new T.Mesh(new T.CircleGeometry(r*rad,32),new T.MeshBasicMaterial({color,side:T.DoubleSide}))
           rim.rotation.y=Math.PI/2
           rim.position.x=side*(width/2+.003+offset)

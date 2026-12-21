@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <title>Latency Sucks — San Francisco Time Trial</title>
+  <title>Latency Sucks — Race a Zero-Lag AI</title>
   <meta name="theme-color" content="#201629">
   <link rel="icon" href="./assets/icon.svg?inline">
 </head>
@@ -14,8 +14,10 @@
       <div class="stand"></div>
       <div class="monitor">
         <div class="display">
-          <canvas id="game" aria-label="Three-dimensional time trial on the San Francisco waterfront"></canvas>
+          <canvas id="game" aria-label="Race the teal zero-lag AI in your orange car on the San Francisco waterfront"></canvas>
           <div class="shade"></div>
+          <div id="playerTag" class="driverTag" hidden>YOU <span></span></div>
+          <div id="rivalTag" class="driverTag" hidden>AI <span>0 ms</span></div>
           <header>
             <div class="identity">
               <h1><i class="mark"><i></i><i></i><i></i></i>LATENCY <em>SUCKS</em></h1>
@@ -27,7 +29,7 @@
               <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
             </button>
           </header>
-          <div id="checkpoint" hidden></div>
+          <div id="standings" hidden><div id="gap"></div><div id="checkpoint"></div></div>
           <div id="distance" hidden></div>
           <div id="flash" hidden></div>
           <div id="stats">
@@ -73,7 +75,13 @@
           </section>
           <section id="result" hidden>
             <small>SAN FRANCISCO &nbsp; / &nbsp; 1.8 KM</small>
-            <h2>Finish!</h2><strong></strong><p></p>
+            <h2>Finish!</h2>
+            <div id="margin"></div>
+            <div id="times">
+              <div><small>YOU</small><strong></strong></div>
+              <div><small>AI · 0 MS</small><strong></strong></div>
+            </div>
+            <p></p>
             <button id="again">Race again</button>
             <button id="change">Change location</button>
           </section>

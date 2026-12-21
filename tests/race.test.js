@@ -169,3 +169,57 @@ test('steering changes position, barriers contain the car and the finish stops t
   r.step(.5)
   assert.equal(r.elapsed,time)
 })
+
+test('rival starts on the throttle timestamp, before a delayed player, and shares the camera',()=>{
+  const d=new Drive(timing(manila,'remote'))
+  for(let i=0;i<physicsHz;i++)d.step()
+  assert.equal(d.car.rival.s,0)
+  d.car.send('gas',true,10)
+  d.step()
+  d.step()
+  assert.equal(d.car.rival.s,0)
+  d.step()
+  assert.equal(d.car.rival.start,d.car.start)
+  assert.equal(d.car.rival.delay,0)
+  assert.ok(d.car.rival.speed>0)
+  assert.equal(d.car.speed,0)
+  assert.equal(d.screen.rival.speed,0)
+  for(let i=0;i<physicsHz;i++)d.step()
+  assert.ok(d.screen.rival.s>0)
+  assert.ok(d.screen.rival.s<d.car.rival.s)
+  assert.equal(d.screen.rival.time,d.screen.time)
+  assert.equal(d.result(),null)
+})
+
+function raceAgainstRival(mode,choice) {
+  const d=new Drive(timing(manila,mode),()=>choice)
+  d.car.send('gas',true)
+  let usedBoost=false
+  for(let i=0;i<60*physicsHz&&!d.screen.done;i++){
+    d.step()
+    if(d.car.rival.boost>0)usedBoost=true
+  }
+  const result=d.result()
+  assert.ok(result)
+  assert.ok(usedBoost)
+  assert.equal(d.car.rival.s,finish)
+  assert.equal(d.car.rival.checkpoint,4)
+  assert.equal(result.margin,result.ai-result.player)
+  assert.deepEqual(d.result(),result)
+  return result
+}
+
+test('the AI has no latency and no pace adjustment based on the player',()=>{
+  const remote=raceAgainstRival('remote',.5)
+  const zero=raceAgainstRival('zero',.5)
+  assert.equal(remote.ai,zero.ai)
+  assert.ok(remote.player>zero.player)
+})
+
+test('randomized braking and cornering allow either car to win without affecting player physics',()=>{
+  const slower=raceAgainstRival('remote',.02)
+  const faster=raceAgainstRival('remote',.9)
+  assert.equal(slower.player,faster.player)
+  assert.ok(slower.margin>0)
+  assert.ok(faster.margin<0)
+})

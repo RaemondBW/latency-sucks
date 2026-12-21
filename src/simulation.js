@@ -132,16 +132,68 @@ export class Race {
   }
 }
 
+// Pick a driving style and a different speed and line through each turn.
+// None of these decisions depend on the player's position or latency.
+class Rival extends Race {
+  constructor(random) {
+    super(0)
+    this.x = 3.5
+    this.cruise = 52 + random()*8
+    const pace = 36 + random()*7
+    this.plan = bends.map(([start,end,heading],i) => {
+      const direction = Math.sign(heading - (bends[i-1]?.[2] ?? 0))
+      return {
+        start, end,
+        brakeAt: start - 10 - random()*35,
+        speed: i === 0 ? 45 + random()*7 : pace + random()*10 - 5,
+        apex: direction * (1 + random()*4),
+        exit: -direction * (1 + random()*4),
+      }
+    })
+    this.corner = 0
+  }
+
+  step(dt) {
+    if (this.done) return
+    if (this.start === null || this.time + dt*1000 < this.start) {
+      super.step(dt)
+      return
+    }
+    if (this.s > this.plan[this.corner]?.end) this.corner++
+    const turn = this.plan[this.corner]
+    let target = this.cruise
+    let line = this.plan[this.corner-1]?.exit ?? 3.5
+    if (turn) {
+      const progress = (this.s-turn.start)/(turn.end-turn.start)
+      if (this.s >= turn.brakeAt && progress < .66) target = turn.speed
+      // Ease from the previous exit to the inside of the bend and back out.
+      line += (turn.apex-line)*smooth((progress+.1)/.46)
+      line += (turn.exit-line)*smooth((progress-.42)/.48)
+    }
+    // Anticipate road curvature and correct lateral displacement and heading.
+    const advance = this.speed*.18
+    const yaw = (bearing(this.s+advance)-bearing(this.s))/.18
+      + .15*(line-this.x) - 3.6*this.slip
+    this.input.right = yaw > this.yaw+.015
+    this.input.left = yaw < this.yaw-.015
+    this.input.gas = this.boost > 0 || this.speed < target
+    this.input.brake = !this.boost && this.speed > target+5
+    super.step(dt)
+  }
+}
+
 // Hold the data needed to render a frame, including a copy of the controls.
 // The renderer can then draw the delivered view without storing GPU images.
 function capture(car) {
   const {s,x,slip,speed,yaw,boost,impact,checkpoint,time,elapsed,done,input} = car
-  return {s,x,slip,speed,yaw,boost,impact,checkpoint,time,elapsed,done,input:{...input}}
+  return {s,x,slip,speed,yaw,boost,impact,checkpoint,time,elapsed,done,input:{...input},
+    rival:car.rival && capture(car.rival)}
 }
 
 export class Drive {
-  constructor(profile) {
+  constructor(profile, random = Math.random) {
     this.car = new Race(profile.command)
+    this.car.rival = new Rival(random)
     this.tick = 0
     this.screen = capture(this.car)
     this.configure(profile)
@@ -162,6 +214,10 @@ export class Drive {
     if (this.screen.done) return
     const {car,profile} = this
     this.tick++
+    if (!car.done) {
+      car.rival.start = car.start
+      car.rival.step(1 / physicsHz)
+    }
     car.step(1 / physicsHz)
     if (!profile.fps || car.start === null) return
 
@@ -175,5 +231,14 @@ export class Drive {
     while (this.frames.length && this.frames[0].arrives <= now) {
       this.screen = this.frames.shift().frame
     }
+  }
+
+  // When the player wins, complete the independent rival's remaining drive
+  // without making the player wait at the finish line.
+  result() {
+    if (!this.screen.done) return null
+    const {rival,elapsed} = this.car
+    while (!rival.done) rival.step(1 / physicsHz)
+    return {player:elapsed, ai:rival.elapsed, margin:rival.elapsed-elapsed}
   }
 }

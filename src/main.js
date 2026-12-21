@@ -43,7 +43,7 @@ const format=value=>{
 }
 let drive=new Drive(profile()),render,dirty=true,previous=performance.now(),debt=0
 let flashUntil=0
-try{render=createRenderer($('#game'))}catch(error){$('#failure').hidden=false;console.error(error)}
+try{render=createRenderer($('#game'),$('#rivalTag'),$('#playerTag'))}catch(error){$('#failure').hidden=false;console.error(error)}
 const controls={KeyW:'gas',ArrowUp:'gas',KeyA:'left',ArrowLeft:'left',KeyS:'brake',ArrowDown:'brake',KeyD:'right',ArrowRight:'right'}
 const held=new Map()
 const keys=['ESC 1 2 3 4 5 6 7 8 9 0 − + ⌫','TAB Q W E R T Y U I O P [ ] ＼','CAPS A S D F G H J K L ; ’ ENTER','SHIFT Z X C V B N M , . / ↑ END','CTRL ALT ⌘ SPACE ALT ← ↓ →']
@@ -106,11 +106,15 @@ function showBest(){
 }
 function finishRun(){
   release()
+  const {player,ai,margin}=drive.result()
   const prev=Number(storage.get(bestKey()))
   const record=!drive.car.mixed&&(!prev||prev>drive.car.elapsed)
   if(record)storage.set(bestKey(),drive.car.elapsed)
   showBest()
-  $('#result strong').textContent=format(drive.car.elapsed)
+  $('#result h2').textContent=margin>0?'You win!':margin<0?'AI wins':'Dead heat!'
+  $('#margin').textContent=margin===0?'Same finish time':(Math.abs(Math.floor(player)-Math.floor(ai))/1000).toFixed(3)+' s apart'
+  $('#times div:first-child strong').textContent=format(player)
+  $('#times div:last-child strong').textContent=format(ai)
   $('#result p').textContent=drive.car.mixed?'Mixed settings · Unranked':route.city+' · '+ms(route)+' ms · '+(record?'Personal best':'Best '+format(prev))
   $('#veil').hidden=$('#result').hidden=false
   $('#again').focus({preventScroll:true})
@@ -145,6 +149,7 @@ function sync(){
   $('#flag').textContent=route.flag
   $('#city').textContent=route.city
   $('#delay').textContent=ms(route)
+  $('#playerTag span').textContent=ms(route)+' ms'
   $('.where small').textContent=mode==='remote'?'REMOTE · '+camera.fps+' FPS':labels[mode]
   $('.ping').style.color=total<45?'#64efba':total<110?'#ffda7c':'#ffa464'
   all('.modes button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===mode))
@@ -269,7 +274,11 @@ function hud(){
   $('#drive').style.visibility=active?'hidden':''
   $('#timer').textContent=format(drive.screen.elapsed)
   $('#speed b').textContent=String(Math.round(drive.screen.speed*3.6)).padStart(3,'0')
-  $('#checkpoint').hidden=!active
+  $('#standings').hidden=!active
+  const {rival,s}=drive.screen
+  const lead=s-rival.s
+  $('#gap').textContent=rival.done?'AI finished':Math.abs(lead)<.5?'Side by side':
+    (lead>0?'1st':'2nd')+' · '+Math.round(Math.abs(lead))+' m '+(lead>0?'ahead':'behind')
   $('#checkpoint').textContent='CP 0'+Math.min(3,drive.screen.checkpoint)+' / 03'
   $('#flash').hidden=drive.screen.time>=flashUntil
   $('#distance').hidden=!active

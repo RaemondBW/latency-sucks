@@ -42,7 +42,7 @@ small{display:block;font-size:.91cqw;font-weight:700;letter-spacing:.14em}
 .signal i:nth-child(3){height:1cqw}
 .signal i:nth-child(4){height:1.28cqw}
 #location svg{width:1.45cqw}
-#stats,#speed,#checkpoint,#flash{position:absolute;text-shadow:0 .15cqw .36cqw #161124bb}
+#stats,#speed,#standings,#flash{position:absolute;text-shadow:0 .15cqw .36cqw #161124bb}
 #stats{bottom:2.5cqw;left:2.8cqw}
 #stats small{gap:.52cqw;font-size:1cqw}
 #stats svg{color:#ff9451;width:1.5cqw;height:1.5cqw}
@@ -54,10 +54,16 @@ small{display:block;font-size:.91cqw;font-weight:700;letter-spacing:.14em}
 #rev{display:flex;gap:.2cqw;transform:skewX(-20deg);margin-top:.72cqw}
 #rev i{width:.75cqw;height:.69cqw;border-radius:.06cqw;background:#ffffff59;box-shadow:0 1px 2px #12102355}
 #rev i.on{background:#ff8848}
-#drive,#checkpoint,#flash{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap}
+#drive,#standings,#flash{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap}
 #drive{bottom:2.5cqw;border:1px solid #ffffff47;background:#171626e3;font-size:1.34cqw;padding:.94cqw 1.55cqw;border-radius:3cqw;box-shadow:0 .35cqw 1cqw #12132140;touch-action:none}
 kbd{display:inline-block;margin:0 .2cqw;background:#fff2dc;color:#271d32;min-width:2.03cqw;font:700 1.24cqw/1.9cqw 'Space Grotesk';border-radius:.38cqw;box-shadow:0 .18cqw #c8b4b0}
-#checkpoint{top:2.5cqw;font:500 1.03cqw 'IBM Plex Mono',monospace;letter-spacing:.06em}
+.driverTag{--tag:#80fff0;position:absolute;pointer-events:none;transform:translate(-50%,-100%);color:var(--tag);background:#101626eb;border:1px solid var(--tag);padding:.3em .65em;border-radius:.5em;font-size:clamp(11px,1.13cqw,21px);font-weight:700;white-space:nowrap;box-shadow:0 .15em .4em #13112838}
+.driverTag span{font:500 .91em 'IBM Plex Mono',monospace;color:white;margin-left:.14em}
+.driverTag:after{content:'';position:absolute;top:100%;left:50%;transform:translateX(-50%);border:.38em solid transparent;border-top-color:var(--tag)}
+#playerTag{--tag:#ffab70}
+#standings{top:2.5cqw;white-space:nowrap;text-align:center}
+#gap{display:inline-block;background:#18162dd9;border-radius:2em;padding:.38em .95em;color:#fff7ed;font-size:max(11px,1.25cqw)}
+#checkpoint{margin-top:.45em;font:500 1.03cqw 'IBM Plex Mono',monospace;letter-spacing:.06em}
 #flash{top:24%;font:2.8cqw 'Racing Sans One';color:#fff1c9}
 .chin{height:4.53cqw;position:relative;gap:1.6cqw;padding:.3cqw 1.12cqw 0}
 .led{width:.55cqw;height:.55cqw;border-radius:50%;background:#65ffc1;box-shadow:0 0 .72cqw #20ffa9,0 0 0 .21cqw #191626}
@@ -106,7 +112,10 @@ h2{font:1.8em/1 'Racing Sans One';margin:0}
 #result,#failure{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;padding:2em;width:min(27em,94%);max-height:96%}
 #result small{color:#ffac78;font-size:.8em}
 #result h2{font-size:3em;margin:.28em 0}
-#result strong{font-size:3.6em}
+#times{display:flex;justify-content:space-evenly;gap:1em;border-block:1px solid #ffffff20;padding-block:.96em;margin-top:1em}
+#times strong{font-size:2.2em}
+#times div:last-child small{color:#65ecdc}
+#margin{color:#ded7ed;font:500 .95em 'IBM Plex Mono',monospace}
 #result p{color:#cfcadd}
 #result button{padding:.88em 1.1em;border-radius:.57em}
 #touch,.touchHint{display:none}
@@ -144,7 +153,9 @@ main.full:has(#veil:not([hidden])) .chin{display:none}
  #stats svg{width:3.6cqw;height:3.6cqw}
  #timer{font-size:7cqw}#speed{font-size:3.5cqw}#speed b{font-size:11cqw}
  #rev i{height:1.3cqw;width:1.55cqw}
- #checkpoint{font-size:2.55cqw;top:12%;left:auto;right:4%;transform:none}
+ #standings{top:4%;left:auto;right:4%;transform:none}
+ #checkpoint{font-size:2.55cqw}
+ main.full #standings{top:15%}
  #flash{font-size:6cqw;top:32%}
  .chin{height:10cqw;padding:0 2cqw}
  .tools{gap:1.7cqw}.tools button{width:9cqw;height:6.9cqw;font-size:3cqw}

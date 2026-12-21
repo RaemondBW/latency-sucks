@@ -2,7 +2,7 @@
 
 # Latency Sucks
 
-A Three.js arcade time trial on a 1.8 km fictional San Francisco waterfront course. The computer keyboard reacts immediately. The car responds after the selected network delay. Compare the same corners from different cities, aim for the turquoise boosts, and beat your best time.
+Race a zero-lag AI on a 1.8 km fictional San Francisco waterfront course built in Three.js. The computer keyboard reacts immediately. The car responds after the selected network delay. Compare the same corners from different cities, aim for the turquoise boosts, and beat your best time.
 
 ## Play
 
@@ -12,6 +12,12 @@ A Three.js arcade time trial on a 1.8 km fictional San Francisco waterfront cour
 - Press **R** to restart, **M** for sound, and **F** to toggle the enlarged view. Touch controls appear on phones.
 - Select the location in the top right to pause and change city or delay mode. The clock starts on the first throttle press, including the initial delay. A change of settings during a run disqualifies it from personal bests.
 - The bottom readout estimates how far the car would move at its current speed during one response delay. Browser storage keeps best times for each location, mode and camera configuration, with one shared zero-lag baseline.
+
+## Racing the AI
+
+You drive the orange car. The teal rival starts at your first throttle press and uses the same acceleration, steering, barriers and boosts. It reads the road and acts immediately with no network, camera or actuation delay. Every restart randomizes its cruising speed, braking points, corner speeds and racing line. Its decisions are independent of your pace.
+
+Both cars appear in the same camera frame. Your screen shows the gap as of that frame. The cars can pass through each other, so your time remains comparable across runs. The first car across the line wins. If you win, the game simulates the rest of the AI run immediately so you see both times.
 
 ## What the delay means
 
