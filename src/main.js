@@ -1,4 +1,5 @@
 import './style.css'
+import {raceAudio} from './audio.js'
 import {Drive,routes,timing,carLink,cameraDefaults,physicsHz} from './simulation.js'
 import {createRenderer} from './render.js'
 
@@ -70,6 +71,7 @@ function press(source,key,down){
   if(was===active())return
   // Include time since the last physics tick so a slow frame cannot erase input lag.
   drive.car.send(key,down,Math.min(250,Math.max(0,performance.now()-previous))+debt*1000)
+  if(down)startSound()
   all('[data-key="'+key+'"]').forEach(el=>el.classList.toggle('pressed',down))
 }
 function release(){
@@ -104,18 +106,20 @@ function showBest(){
   const best=storage.get(bestKey())
   $('#best span').textContent=drive.car.mixed?'MIXED RUN':best?format(+best):'--:--.---'
 }
-function finishRun(){
+function crossLine(){
   release()
-  const {player,ai,margin}=drive.result()
   const prev=Number(storage.get(bestKey()))
   const record=!drive.car.mixed&&(!prev||prev>drive.car.elapsed)
   if(record)storage.set(bestKey(),drive.car.elapsed)
   showBest()
+  $('#result p').textContent=drive.car.mixed?'Mixed settings · Unranked':route.city+' · '+ms(route)+' ms · '+(record?'Personal best':'Best '+format(prev))
+}
+function finishRun(){
+  const {player,ai,margin}=drive.result()
   $('#result h2').textContent=margin>0?'You win!':margin<0?'AI wins':'Dead heat!'
   $('#margin').textContent=margin===0?'Same finish time':(Math.abs(Math.floor(player)-Math.floor(ai))/1000).toFixed(3)+' s apart'
   $('#times div:first-child strong').textContent=format(player)
   $('#times div:last-child strong').textContent=format(ai)
-  $('#result p').textContent=drive.car.mixed?'Mixed settings · Unranked':route.city+' · '+ms(route)+' ms · '+(record?'Personal best':'Best '+format(prev))
   $('#veil').hidden=$('#result').hidden=false
   $('#again').focus({preventScroll:true})
 }
@@ -219,23 +223,39 @@ $('.close').onclick=closeMenu
 $('#veil').onclick=()=>{if($('#result').hidden)closeMenu()}
 $('#reset').onclick=$('#again').onclick=restart
 $('#expand').onclick=()=>{$('main').classList.toggle('full');dirty=true}
-let audio,osc,gain,sound=false
-$('#audio').onclick=()=>{
-  if(!audio){
-    audio=new AudioContext()
-    osc=audio.createOscillator()
-    gain=audio.createGain()
-    gain.gain.value=0
-    osc.type='triangle'
-    osc.connect(gain).connect(audio.destination)
-    osc.start()
+let context,audio,sound=storage.get('sound')!=='off'
+function startSound(){
+  if(!sound || !window.AudioContext)return
+  try{
+    if(!context){
+      context=new AudioContext()
+      audio=raceAudio(context)
+    }
+    if(context.state==='suspended')context.resume().catch(()=>{})
+  }catch(error){
+    console.warn('Audio unavailable',error)
+    context?.close()
+    context=null
+    sound=false
+    soundButton()
   }
-  audio.resume()
-  sound=!sound
+}
+window.addEventListener('pointerup',()=>{
+  if(context?.state==='suspended')startSound()
+})
+function soundButton(){
   const label='Turn sound '+(sound?'off':'on')
   $('#audio').title=label+' (M)'
   $('#audio').setAttribute('aria-label',label)
   $('#waves').setAttribute('d',sound?'M15 8q4 4 0 8m3-11q7 7 0 14':'m16 9 6 6m0-6-6 6')
+}
+soundButton()
+$('#audio').onclick=()=>{
+  sound=!sound
+  storage.set('sound',sound?'on':'off')
+  soundButton()
+  if(sound)startSound()
+  else audio?.enable(false)
 }
 window.addEventListener('keydown',e=>{
   if(e.altKey||e.metaKey||e.ctrlKey)return
@@ -261,7 +281,7 @@ window.addEventListener('blur',release)
 document.addEventListener('visibilitychange',()=>{
   release()
   previous=performance.now()
-  if(document.hidden&&audio)gain.gain.value=0
+  if(document.hidden)audio?.enable(false)
 })
 new ResizeObserver(()=>{dirty=true}).observe($('#game'))
 const rev=Array.from({length:16},()=>{
@@ -277,11 +297,13 @@ function hud(){
   $('#standings').hidden=!active
   const {rival,s}=drive.screen
   const lead=s-rival.s
-  $('#gap').textContent=rival.done?'AI finished':Math.abs(lead)<.5?'Side by side':
+  $('#gap').textContent=drive.screen.done?
+    (!rival.done||rival.elapsed>drive.screen.elapsed?'You win!':rival.elapsed===drive.screen.elapsed?'Dead heat!':'AI wins'):
+    rival.done?'AI finished':Math.abs(lead)<.5?'Side by side':
     (lead>0?'1st':'2nd')+' · '+Math.round(Math.abs(lead))+' m '+(lead>0?'ahead':'behind')
-  $('#checkpoint').textContent='CP 0'+Math.min(3,drive.screen.checkpoint)+' / 03'
+  $('#checkpoint').textContent=drive.screen.done?'FINISH':'CP 0'+Math.min(3,drive.screen.checkpoint)+' / 03'
   $('#flash').hidden=drive.screen.time>=flashUntil
-  $('#distance').hidden=!active
+  $('#distance').hidden=!active || drive.screen.done
   $('#distance').textContent=(drive.screen.speed*drive.profile.total/1000).toFixed(1)+' m before response'
   rev.forEach((el,i)=>el.classList.toggle('on',i<=drive.screen.speed/5))
 }
@@ -290,13 +312,16 @@ function frame(now){
   previous=now
   if($('#veil').hidden&&!document.hidden){
     const lastFrame=drive.screen
-    const prev=lastFrame.checkpoint,boost=lastFrame.boost
+    const prev=lastFrame.checkpoint,boost=lastFrame.boost,done=lastFrame.done
     debt+=Math.max(0,dt)
     while(debt>=1/physicsHz){
       drive.step()
       debt-=1/physicsHz
     }
-    if(prev!==drive.screen.checkpoint||(!boost&&drive.screen.boost)){
+    if(!done&&drive.screen.done){
+      crossLine()
+      flashUntil=0
+    }else if(prev!==drive.screen.checkpoint||(!boost&&drive.screen.boost)){
       $('#flash').textContent=drive.screen.boost?'BOOST':'CHECKPOINT  0'+drive.screen.checkpoint
       flashUntil=drive.screen.time+900
     }
@@ -304,11 +329,11 @@ function frame(now){
       if(!drive.profile.fps || drive.screen!==lastFrame)dirty=true
       hud()
     }
-    if(drive.screen.done)finishRun()
+    if(drive.screen.landed)finishRun()
   }
   if(audio){
-    osc.frequency.setTargetAtTime(44+drive.screen.speed*2.1+(drive.screen.speed%17)*3.1,audio.currentTime,.06)
-    gain.gain.setTargetAtTime(sound&&$('#veil').hidden&&!document.hidden?(drive.screen.input.gas?.13:.04):0,audio.currentTime,.06)
+    audio.enable(sound && $('#veil').hidden && !document.hidden)
+    audio.update(drive.screen)
   }
   if(dirty&&render){render(drive.screen);dirty=false}
   requestAnimationFrame(frame)

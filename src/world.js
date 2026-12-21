@@ -10,7 +10,9 @@ for(let i=1;i<=finish+260;i++){
 }
 export function point(s,x=0,y=0){
   const i=Math.floor(s), a=bearing(s)
-  const p=s<0?V(0,height(0),-s):path[i].clone().lerp(path[i+1],s-i)
+  // Beyond the lip the flight path continues along the final straight.
+  const p=s>finish ? path[finish].clone().addScaledVector(V(Math.sin(a),0,-Math.cos(a)),s-finish)
+    : s<0 ? V(0,height(0),-s) : path[i].clone().lerp(path[i+1],s-i)
   return p.add(V(Math.cos(a)*x,y,Math.sin(a)*x))
 }
 export function batch(){
@@ -158,7 +160,7 @@ function city(b,rand,sky){
   tower(157,-305,74,20,2)
   for(let i=0;i<40;i++)tower(86+rand()*68,-113-rand()*110,9+rand()*18,8+rand()*12)
   for(let i=0;i<105;i++){
-    const s=330+rand()*1600,p=point(s,rand()*115+58)
+    const s=330+rand()*1430,p=point(s,rand()*115+58)
     tower(p.x,p.z,rand()*56+10,10+rand()*15)
   }
   const hills=batch()
@@ -216,7 +218,7 @@ function course(scene,b,rand){
   const road=batch(),uv=[]
   const W=halfWidth
   const band=(s,t,x,u,y,v,c,target=b)=>target.quad(point(s,x,y),point(t,x,y),point(t,u,v),point(s,u,v),c)
-  for(let s=-24;s<finish+150;s+=2){
+  for(let s=-24;s<finish;s+=2){
     const t=s+2
     band(s,t,-W,W,0,0,0x4c485f,road)
     uv.push(0,s/14,0,t/14,1,t/14,0,s/14,1,t/14,1,s/14)
@@ -246,7 +248,7 @@ function course(scene,b,rand){
   const mesh=road.mesh(new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true,map:asphalt(rand)}))
   mesh.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   scene.add(mesh)
-  for(const z of [6,finish]){
+  for(const z of [6,finish-2]){
     for(let i=-12;i<12;i++)for(let j=0;j<3;j++)
       band(z+j*.56,z+(j+1)*.56,i*.56,(i+1)*.56,.045,.045,(i+j)%2?0xffedd9:0x202031)
     for(const s of [z-.19,z+1.72])band(s,s+.13,-6.75,6.75,.04,.04,0xffedd9)
@@ -258,7 +260,7 @@ function course(scene,b,rand){
       b.quad(point(s-1,3.7*k,.07),point(s+.6,3.7*k,.07),point(s+2.8,0,.07),point(s+1.2,0,.07),0x43ffe3)
     }
   }
-  for(let s=21;s<finish+100;s+=18){
+  for(let s=21;s<finish-12;s+=18){
     const side=s<100?1:rand()>.55?1:-1
     palm(b,point(s,side*(10+rand()*3),-3),11+rand()*6,rand)
     if(s%36===21&&s>65){

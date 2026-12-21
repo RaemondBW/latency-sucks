@@ -1,6 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {Race, routes, finish, boosts, halfWidth, timing, Drive, cameraDefaults, physicsHz} from '../src/simulation.js'
+import {transmission} from '../src/audio.js'
+import {resolveContact, carHalfWidth} from '../src/contact.js'
+import {Race, routes, finish, flight, height, bearing, boosts, halfWidth, timing, Drive, cameraDefaults, physicsHz} from '../src/simulation.js'
 import {readFileSync} from 'node:fs'
 
 test('snapshot medians and vacuum floor',()=>{
@@ -60,8 +62,8 @@ test('controls and releases reach the car first and appear on the next delivered
 })
 
 test('buffering adds exactly 100 ms of video delay without changing vehicle motion',()=>{
-  const fast=new Drive(timing(manila,'remote'))
-  const slow=new Drive(timing(manila,'remote',{...cameraDefaults,buffer:130}))
+  const fast=new Drive(timing(manila,'remote'),()=>.5)
+  const slow=new Drive(timing(manila,'remote',{...cameraDefaults,buffer:130}),()=>.5)
   for(const drive of [fast,slow])drive.car.send('gas',true)
   const history=[]
   for(let i=0;i<physicsHz*2;i++){
@@ -92,7 +94,7 @@ test('switching modes flushes queued frames without revealing a future state',()
   assert.equal(d.screen.s,frozen)
 })
 
-test('race clock stops at the car and the result waits for the finish frame',()=>{
+test('the delayed camera follows the jump while the race clock stays frozen',()=>{
   const d=new Drive(timing(manila,'remote'))
   d.car.send('gas',true)
   for(let i=0;i<physicsHz*60 && !d.car.done;i++)d.step()
@@ -103,6 +105,13 @@ test('race clock stops at the car and the result waits for the finish frame',()=
   assert.ok(d.screen.done)
   assert.equal(d.screen.elapsed,finishTime)
   assert.equal(d.screen.s,finish)
+  assert.ok(d.screen.airtime<d.car.airtime)
+  for(let i=0;i<physicsHz;i++)d.step()
+  assert.ok(flight(d.screen).y>height(finish))
+  for(let i=0;i<6*physicsHz&&!d.screen.landed;i++)d.step()
+  assert.ok(d.screen.landed)
+  assert.ok(Math.abs(flight(d.screen).y)<1e-6)
+  assert.equal(d.screen.elapsed,finishTime)
   assert.equal(d.frames.length,0)
 })
 
@@ -191,35 +200,119 @@ test('rival starts on the throttle timestamp, before a delayed player, and share
   assert.equal(d.result(),null)
 })
 
-function raceAgainstRival(mode,choice) {
-  const d=new Drive(timing(manila,mode),()=>choice)
-  d.car.send('gas',true)
-  let usedBoost=false
-  for(let i=0;i<60*physicsHz&&!d.screen.done;i++){
-    d.step()
-    if(d.car.rival.boost>0)usedBoost=true
+test('AI varies its pace and targets all four boosts on an open road',()=>{
+  const times=[]
+  for(const choice of [.05,.5,.95]){
+    const d=new Drive(timing(manila,'remote'),()=>choice)
+    const ai=d.car.rival
+    d.car.send('gas',true)
+    d.car.send('brake',true)
+    const pads=[]
+    for(let i=0;i<physicsHz*40&&!ai.done;i++){
+      const before=ai.s
+      d.step()
+      if(before<boosts[pads.length] && ai.s>=boosts[pads.length]){
+        assert.ok(ai.boost>0 && ai.input.gas)
+        pads.push(ai.s)
+      }
+    }
+    assert.equal(pads.length,boosts.length)
+    assert.equal(ai.checkpoint,4)
+    assert.ok(ai.done)
+    times.push(ai.elapsed)
   }
-  const result=d.result()
-  assert.ok(result)
-  assert.ok(usedBoost)
-  assert.equal(d.car.rival.s,finish)
-  assert.equal(d.car.rival.checkpoint,4)
-  assert.equal(result.margin,result.ai-result.player)
-  assert.deepEqual(d.result(),result)
-  return result
-}
-
-test('the AI has no latency and no pace adjustment based on the player',()=>{
-  const remote=raceAgainstRival('remote',.5)
-  const zero=raceAgainstRival('zero',.5)
-  assert.equal(remote.ai,zero.ai)
-  assert.ok(remote.player>zero.player)
+  assert.ok(times[0]>times[2])
 })
 
-test('randomized braking and cornering allow either car to win without affecting player physics',()=>{
-  const slower=raceAgainstRival('remote',.02)
-  const faster=raceAgainstRival('remote',.9)
-  assert.equal(slower.player,faster.player)
-  assert.ok(slower.margin>0)
-  assert.ok(faster.margin<0)
+test('a clean line can beat the rival and both cars jump independently',()=>{
+  const d=new Drive(timing(manila,'zero'),()=>.95)
+  const car=d.car
+  car.send('gas',true)
+  for(let i=0;i<physicsHz*45&&!car.landed;i++){
+    // 30 Hz keyboard steering. Stay centered and keep the throttle open.
+    if(i%8===0){
+      const yaw=(bearing(car.s+car.speed*.18)-bearing(car.s))/.18-.15*car.x-3.6*car.slip
+      car.send('right',yaw>car.yaw+.08)
+      car.send('left',yaw<car.yaw-.08)
+    }
+    d.step()
+  }
+  assert.ok(car.landed && car.rival.done)
+  assert.ok(car.rival.airtime>0 && car.rival.airtime<car.airtime)
+  const result=d.result()
+  assert.ok(result.margin>0)
+  assert.equal(result.margin,result.ai-result.player)
+  assert.deepEqual(d.result(),result)
+})
+
+test('the AI commits to a pass and takes the open side of a boost',()=>{
+  const d=new Drive(timing(manila,'zero'),()=>.5)
+  const car=d.car,ai=car.rival
+  Object.assign(car,{s:118,x:1,speed:33})
+  Object.assign(ai,{s:105,x:0,speed:52})
+  car.send('gas',true)
+  for(let i=0;i<physicsHz*2&&ai.s<boosts[0];i++)d.step()
+  assert.ok(ai.s>car.s && ai.x>car.x)
+  assert.ok(ai.boost && !ai.contact)
+})
+
+test('rear contact transfers speed, while cars in adjacent lanes pass cleanly',()=>{
+  const a=new Race(0),b=new Race(0)
+  const limit=halfWidth-carHalfWidth
+  Object.assign(a,{s:100,speed:55})
+  Object.assign(b,{s:104,speed:30,x:3})
+  resolveContact(a,b,limit)
+  assert.equal(a.contact,null)
+  b.x=0
+  resolveContact(a,b,limit)
+  assert.equal(a.contact.front,1)
+  assert.equal(b.contact.front,-1)
+  assert.ok(b.s-a.s>=4.36 && b.speed>a.speed)
+  assert.equal(a.speed+b.speed,85)
+})
+
+test('side contact pushes both cars apart without pushing a car through the wall',()=>{
+  const a=new Race(0),b=new Race(0)
+  const limit=halfWidth-carHalfWidth
+  Object.assign(a,{s:10,x:limit-2.5,speed:40,slip:.08})
+  Object.assign(b,{s:10,x:limit,speed:40})
+  resolveContact(a,b,limit)
+  assert.ok(b.x<=limit && b.x-a.x>=2*carHalfWidth)
+  assert.ok(a.contact.side>.9 && b.contact.side<-.9)
+  assert.ok(a.slip<.08 && b.slip>0)
+})
+
+test('collision feedback waits for the delivered frame',()=>{
+  const d=new Drive(timing(manila,'remote'),()=>.5)
+  d.car.send('gas',true)
+  d.car.send('right',true)
+  for(let i=0;i<physicsHz*2&&!d.car.contact;i++)d.step()
+  const hit=d.car.contact
+  assert.ok(hit)
+  assert.equal(d.screen.contact,null)
+  for(let i=0;i<physicsHz&&!d.screen.contact;i++)d.step()
+  assert.equal(d.screen.contact,hit)
+  assert.ok(d.car.time-hit.time>=d.profile.delivery)
+})
+
+test('a wall hit slows the car once and continued contact scrapes',()=>{
+  const car=new Race(0)
+  const limit=halfWidth-carHalfWidth
+  Object.assign(car,{s:25,x:-limit,speed:40,slip:-.18})
+  car.send('gas',true)
+  car.step(1/physicsHz)
+  const hit=car.wall
+  assert.ok(car.speed<30 && hit.side===-1 && car.scrape>0)
+  car.slip=-.1
+  car.step(1/physicsHz)
+  assert.equal(car.wall,hit)
+  assert.ok(car.speed>27)
+})
+
+test('engine revs drop on upshift without hunting between gears',()=>{
+  const before=transmission(17,0,true)
+  const after=transmission(17.1,before.gear,true)
+  assert.ok(after.rpm<before.rpm)
+  assert.equal(transmission(16.9,after.gear,true).gear,1)
+  assert.equal(transmission(11,after.gear,false).gear,0)
 })

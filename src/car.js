@@ -88,9 +88,71 @@ export function buildCar({paint=0xff4422,bright=0xff692f,accent=0xf59837}={}){
   shadow.rotation.x=-Math.PI/2
   shadow.position.set(.18,.082,.15)
   car.add(shadow)
-  function update(race){
+  const jets=new T.Group()
+  const cone=new T.ConeGeometry(.14,1,10).rotateX(Math.PI/2).translate(0,0,.5)
+  for(const side of [-1,1]){
+    for(const [size,color,opacity] of [[1.45,0x27fffa,.64],[.8,0xf4fff4,.95]]){
+      const flame=new T.Mesh(cone,new T.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false,blending:T.AdditiveBlending}))
+      flame.position.set(side*.47,.5,1.99)
+      flame.scale.setScalar(size)
+      jets.add(flame)
+    }
+  }
+  car.add(jets)
+  const streaks=new T.BufferGeometry()
+  const coords=new T.Float32BufferAttribute(new Float32Array(12*6),3)
+  streaks.setAttribute('position',coords)
+  const sparks=new T.LineSegments(streaks,new T.LineBasicMaterial({color:0xffda65}))
+  sparks.frustumCulled=false
+  car.add(sparks)
+  const foam=new T.InstancedMesh(new T.IcosahedronGeometry(1),new T.MeshBasicMaterial({transparent:true,depthWrite:false,opacity:.87}),230)
+  const ripple=new T.Mesh(new T.RingGeometry(.84,1,48),new T.MeshBasicMaterial({
+    color:0xb8edff,transparent:true,depthWrite:false
+  }))
+  ripple.rotation.x=-Math.PI/2
+  ripple.position.y=.06
+  for(let i=0;i<foam.count;i++)foam.setColorAt(i,new T.Color([0x92dffc,0xdbffff,0xfff5ee][i%3]))
+  const drop=new T.Object3D()
+  foam.frustumCulled=false
+  const model=new T.Group()
+  model.add(car,foam,ripple)
+  function update(race,splash){
+    shadow.visible=!race.done
+    jets.visible=race.boost>0
+    jets.scale.z=Math.min(1,race.boost*5)*(1.75+.24*Math.sin(race.time*.084))
+    const hit=(race.contact?.time ?? -1)>(race.wall?.time ?? -1)?race.contact:race.wall
+    const age=hit && (race.time-hit.time)/1000
+    sparks.visible=!!hit && age<.27
+    if(sparks.visible){
+      for(let i=0;i<12;i++){
+        for(let j=0;j<2;j++){
+          const t=Math.max(0,age-.035*j)
+          coords.setXYZ(2*i+j,hit.side*1.25+Math.sin(i*11)*t*4,
+            .4+(2+i%7)*t-12*t*t,-(hit.front||0)*2+(6+i)*t)
+        }
+      }
+      coords.needsUpdate=true
+    }
+    foam.visible=ripple.visible=splash>=0
+    car.position.y=foam.visible ? -splash*6 : 0
+    if(foam.visible){
+      // Cancel the chassis pitch so the spray fans out across the water.
+      model.rotation.x=0
+      ripple.scale.setScalar(1.4+10*splash)
+      ripple.material.opacity=.8-splash
+      for(let i=0;i<foam.count;i++){
+        const radius=.7+splash*(3+i%9)
+        const size=(.05+(i%8)*.025)*(1-splash)
+        drop.position.set(Math.sin(i*2.4)*radius,splash*(3+i%11-10*splash),Math.cos(i*2.4)*radius)
+        drop.rotation.set(.45*Math.cos(i*2.4),0,-.45*Math.sin(i*2.4))
+        drop.scale.set(size,size*(3-3*splash),size)
+        drop.updateMatrix()
+        foam.setMatrixAt(i,drop.matrix)
+      }
+      foam.instanceMatrix.needsUpdate=true
+    }
     for(const w of wheels)if(w.position.z<0)w.rotation.y=-race.yaw*.41
     tail.color.set(race.input.brake?0xffeee1:race.boost?0x47ffff:0xff3020)
   }
-  return {car,update}
+  return {car:model,update}
 }

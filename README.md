@@ -9,15 +9,17 @@ Race a zero-lag AI on a 1.8 km fictional San Francisco waterfront course built i
 [Play Latency Sucks on GitHub Pages](https://raemond.com/latency-sucks/) in a WebGL 2 browser. To play offline, save the page as HTML only or open a local build of `dist/index.html`.
 
 - Hold **W** or **↑** to accelerate. Steer with **A/D** or **←/→**. Brake with **S** or **↓**.
-- Press **R** to restart, **M** for sound, and **F** to toggle the enlarged view. Touch controls appear on phones.
+- Press **R** to restart, **M** to mute or unmute, and **F** to toggle the enlarged view. Touch controls appear on phones. Audio starts on your first driving input and remembers your mute setting.
 - Select the location in the top right to pause and change city or delay mode. The clock starts on the first throttle press, including the initial delay. A change of settings during a run disqualifies it from personal bests.
 - The bottom readout estimates how far the car would move at its current speed during one response delay. Browser storage keeps best times for each location, mode and camera configuration, with one shared zero-lag baseline.
 
 ## Racing the AI
 
-You drive the orange car. The teal rival starts at your first throttle press and uses the same acceleration, steering, barriers and boosts. It reads the road and acts immediately with no network, camera or actuation delay. Every restart randomizes its cruising speed, braking points, corner speeds and racing line. Its decisions are independent of your pace.
+You drive the orange car. The teal rival starts at your first throttle press and uses the same acceleration, steering, barriers and boosts. It reads the road and acts immediately with no network, camera or actuation delay. Every restart randomizes its cruising speed, braking points, corner speeds and racing line. It sets up passes when closing in, defends the inside line and targets all four boost pads. Watch for blue exhaust trails when either car gets a boost.
 
-Both cars appear in the same camera frame. Your screen shows the gap as of that frame. The cars can pass through each other, so your time remains comparable across runs. The first car across the line wins. If you win, the game simulates the rest of the AI run immediately so you see both times.
+Both cars appear in the same camera frame. Your screen shows the gap as of that frame. Both cars are solid. A side hit can push you off a boost and a rear-end hit transfers speed to the car ahead. Engine pitch follows revs and gear shifts. Hitting the other car produces a thump, while the barriers ring and scrape.
+
+The first car across the line wins. The track ends in a ramp over the bay. Each car launches at its finishing speed and heading. Your clock and personal best lock at the line, and both times appear after splashdown. Press **R** at any time to race again.
 
 ## What the delay means
 
@@ -27,7 +29,7 @@ The driver is wired and the car uses 5G in San Francisco. The model adds a 28 ms
 
 1. **Control.** Each press or release takes one network leg plus 15 ms of simulated actuation to reach the car. Physics runs at 240 Hz.
 2. **Capture.** The camera samples the car and track at 30 or 60 FPS. At 30 FPS the next frame can take up to 33.3 ms, averaging 16.7 ms. The game captures on a schedule, so this wait varies with the timing of each input.
-3. **Video.** Each snapshot waits for sensor readout (10 ms), encoding (30 ms), the return network leg, a jitter buffer (30 ms), decoding (20 ms) and display (8 ms). The monitor, speedometer, checkpoint cues and sound follow delivered frames. The clock stops when the car finishes and the results appear with the finish frame.
+3. **Video.** Each snapshot waits for sensor readout (10 ms), encoding (30 ms), the return network leg, a jitter buffer (30 ms), decoding (20 ms) and display (8 ms). The monitor, speedometer, checkpoint cues and sound follow delivered frames. The jump and splashdown follow the same video delay.
 
 For example, Manila's 185.4 ms combined network RTT gives about 107.7 ms from input to actuation and an average 207.4 ms from actuation to visible feedback. The menu displays their sum. Try increasing only the jitter buffer by 100 ms to see how much harder it is to steer with older images.
 
