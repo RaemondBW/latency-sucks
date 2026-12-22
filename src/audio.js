@@ -135,7 +135,7 @@ export function raceAudio(ctx) {
       air(level*rev*load*.3,pitch,pan,650+rev*1200)
     }
   }
-  const player=engine(false),opponent=engine(true)
+  const player=engine(false),opponent=engine(true),passing=engine(true)
   const road=loop(noise,'lowpass',620),scrape=loop(noise,'bandpass',2050,1.6)
   const skid=loop(noise,'bandpass',1260,14),turbo=loop(noise,'bandpass',2700,2.7)
   let splashed=false,audible=false,lastWall,lastContact,lastTime=-1
@@ -158,6 +158,16 @@ export function raceAudio(ctx) {
     const distance=Math.hypot(dx,gap)
     const pan=dx/(distance+1)
     opponent(other,other.done?0:.55/(1+(distance/11)**2),pan)
+    // Mix the nearest passing engine, keeping the number of audio loops fixed.
+    let nearest=null,range=36
+    for(const driver of car.traffic){
+      if(driver.done)continue
+      const distance=Math.hypot(driver.x-car.x,driver.s-car.s)
+      if(distance<range){nearest=driver;range=distance}
+    }
+    if(nearest && !car.done){
+      passing(nearest,.43*(1-range/36)**2,(nearest.x-car.x)/(range+1))
+    }else passing(other,0,0)
     road(car.done ? (splashed ? 0 : .32*speed) : .18*speed**1.5,1,0,380+speed*980)
     skid(car.done ? 0 : clamp((Math.abs(car.slip)-.11)*4)*speed*.27,1,0,900+speed*420)
     turbo(.19*clamp(car.boost*3),1,0,1300+speed*1400)

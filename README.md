@@ -2,7 +2,7 @@
 
 # Latency Sucks
 
-Race a zero-lag AI on a 1.8 km fictional San Francisco waterfront course built in Three.js. The computer keyboard reacts immediately. The car responds after the selected network delay. Compare the same corners from different cities, aim for the turquoise boosts, and beat your best time.
+Race a zero-lag rival and overtake seven other AI drivers on a 1.8 km fictional San Francisco waterfront course built in Three.js. The computer keyboard reacts immediately. The car responds after the selected network delay. Compare the same corners from different cities, aim for the turquoise boosts, and beat your best time.
 
 ## Play
 
@@ -13,13 +13,17 @@ Race a zero-lag AI on a 1.8 km fictional San Francisco waterfront course built i
 - Select the location in the top right to pause and change city or delay mode. The clock starts on the first throttle press, including the initial delay. A change of settings during a run disqualifies it from personal bests.
 - The bottom readout estimates how far the car would move at its current speed during one response delay. Browser storage keeps best times for each location, mode and camera configuration, with one shared zero-lag baseline.
 
-## Racing the AI
+## On the track
 
-You drive the orange car. The teal rival starts at your first throttle press and uses the same acceleration, steering, barriers and boosts. It reads the road and acts immediately with no network, camera or actuation delay. Every restart randomizes its cruising speed, braking points, corner speeds and racing line. It sets up passes when closing in, defends the inside line and targets all four boost pads. Watch for blue exhaust trails when either car gets a boost.
+You drive the orange car. Seven AI drivers are already up the road, each with a different color, pace and preferred line. Some take the turquoise boost pads. The **PASSED** counter credits you once per driver when you clear their car. You can pass all seven in a clean run.
 
-Both cars appear in the same camera frame. Your screen shows the gap as of that frame. Both cars are solid. A side hit can push you off a boost and a rear-end hit transfers speed to the car ahead. Engine pitch follows revs and gear shifts. Hitting the other car produces a thump, while the barriers ring and scrape.
+The teal **RIVAL** starts beside you on your first throttle press. Only the two of you race for the finish time. The rival has no simulated delay. It targets all four boosts, looks for passing lanes through traffic, and varies its braking and cornering each run. Blue exhaust trails indicate a boost.
 
-The first car across the line wins. The track ends in a ramp over the bay. Each car launches at its finishing speed and heading. Your clock and personal best lock at the line, and both times appear after splashdown. Press **R** at any time to race again.
+The rival adapts to your recent speed and the gap between you. It eases off when far ahead and gets up to 30% less drag when chasing from behind. This assistance fades out before the final 80 m. Your own physics and latency stay the same.
+
+All nine cars can collide. A side hit can push you off a boost and a rear-end hit transfers speed to the car ahead. The gap, pass counter, engine sounds and impacts follow the same camera feed.
+
+The track ends in a ramp over the bay. Your clock and personal best lock at the line. Both times and your pass total appear after splashdown. Press **R** at any time to race again.
 
 ## What the delay means
 

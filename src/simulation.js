@@ -51,6 +51,7 @@ export const splits = [420,890,1360,finish]
 export const boosts = [178,583,1042,1492]
 export const halfWidth = 8
 const limit = halfWidth - carHalfWidth
+const baseDrag = .0054
 const smooth = x => (x=Math.min(1,Math.max(0,x)), x*x*(3-2*x))
 const bends = [[55,190,.56],[230,380,-.52],[435,550,.24],[615,760,-.68],[775,904,.36],[960,1050,.69],[1120,1290,-.58],[1360,1470,.06],[1520,1680,.73]]
 export function bearing(s){
@@ -98,6 +99,7 @@ export class Race {
     this.s=0
     this.x=0
     this.speed=0
+    this.drag=baseDrag
     this.slip=0
     this.yaw=0
     this.checkpoint=0
@@ -136,13 +138,13 @@ export class Race {
       const {key,down}=this.queue.shift()
       this.input[key]=down
     }
-    if(this.start===null)return
+    if(this.start===null || this.time<this.start)return
     this.elapsed=Math.max(0,this.time-this.start)
     const {gas,brake,left,right}=this.input
     this.boost=Math.max(0,this.boost-dt)
     this.impact=Math.max(0,this.impact-dt)
     const acceleration=brake?-38:gas?20:-6
-    this.speed=Math.max(0,this.speed+dt*(acceleration-.0054*this.speed**2+(this.boost?35:0)))
+    this.speed=Math.max(0,this.speed+dt*(acceleration-this.drag*this.speed**2+(this.boost?35:0)))
     const steer=Number(!!right)-Number(!!left)
     const turn=Math.min(1,this.speed/10)
     this.yaw+=(steer*turn*.94-this.yaw)*(1-Math.exp(-dt*10))
@@ -178,8 +180,59 @@ export class Race {
   }
 }
 
-// Vary the race plan, then contest nearby space using the other car's
-// actual position. The rival has no artificial speed or grip advantage.
+// Each of these drivers is already on a run when the player launches.
+// Stagger their pace as well as their positions to spread passes along the route.
+export const field = [
+  {name:'PIP',   color:0xffca20, start:36,  pace:22},
+  {name:'NOVA',  color:0xe52b99, start:87,  pace:26},
+  {name:'JET',   color:0x487aff, start:167, pace:28},
+  {name:'MOSS',  color:0x95df37, start:250, pace:31},
+  {name:'ACE',   color:0x9161ff, start:365, pace:32},
+  {name:'KAI',   color:0xfff3de, start:498, pace:34},
+  {name:'SOL',   color:0xff395f, start:666, pace:36}
+]
+
+function steer(car,line,correction) {
+  const advance = car.speed*.18
+  const yaw = (bearing(car.s+advance)-bearing(car.s))/.18
+    + correction*(line-car.x) - 3.6*car.slip
+  car.input.right = yaw > car.yaw+.015
+  car.input.left = yaw < car.yaw-.015
+}
+
+class Driver extends Race {
+  constructor(spec,index,random) {
+    super(0)
+    this.s = spec.start + (random()-.5)*12
+    this.checkpoint = splits.findIndex(pos=>pos>this.s)
+    this.side = index%2 ? 1 : -1
+    this.lane = 4.4+random()*1.1
+    this.x = this.side*this.lane
+    this.phase = random()*Math.PI*2
+    this.speed = this.cruise = spec.pace+random()*3-1.5
+    this.takeBoost = random()<.45
+    this.passed = false
+  }
+
+  step(dt) {
+    if (!this.done && this.start!==null) {
+      // Hold a predictable side through the bend, leaving the middle open.
+      const turn = bearing(this.s+35)-bearing(this.s)
+      let line = this.side*this.lane + turn*2 + .65*Math.sin(this.s/51+this.phase)
+      if(this.takeBoost){
+        const pad = boosts.find(pos=>pos>=this.s)
+        if(pad)line += (this.side*3.25-line)*smooth((65-pad+this.s)/48)
+      }
+      steer(this,line,.27)
+      const target = this.cruise+2*Math.sin(this.s/75+this.phase)-5*Math.abs(turn)
+      this.input.gas = this.speed<target
+      this.input.brake = this.speed>target+5
+    }
+    super.step(dt,true)
+  }
+}
+
+// The head-to-head rival reacts to the player and the slower cars ahead.
 class Rival extends Race {
   constructor(random) {
     super(0)
@@ -200,6 +253,29 @@ class Rival extends Race {
       }
     })
     this.corner = 0
+    this.pace = null
+  }
+
+  racePace(dt,player,target) {
+    // Track recent forward speed, so a wall hit or missed boost creates
+    // an opening without deciding the rest of the race.
+    const speed = player.speed*Math.cos(player.slip)
+    this.pace ??= speed
+    this.pace += (speed-this.pace)*(1-Math.exp(-dt/.26))
+    const lead = this.s-player.s
+    // Blend into the battle after launch, then release both cars for the sprint.
+    const battle = smooth((player.s-8)/29)*smooth((finish-80-this.s)/60)*smooth(this.pace/11)
+    // A small catch-up assist lets the rival recover even when both
+    // drivers are already flat out. It fades away before the final sprint.
+    this.drag = baseDrag*(1-.30*smooth((-1-lead)/11)*battle)
+    if (!battle) return target
+    const cornerPace = this.plan[this.corner]?.speed ?? 47
+    // Change how hard the rival attacks from one section to the next.
+    const goal = 5+(cornerPace-47)+5*Math.sin(this.s/78+this.cruise*2)
+    const chase = this.pace + Math.min(15,Math.max(-12,(goal-lead)*1.05))
+    const adjusted = Math.max(12,chase+(target-this.pace)*.14)
+    if (lead < -7) return Math.max(target,adjusted)
+    return target+(adjusted-target)*battle
   }
 
   step(dt, player) {
@@ -218,8 +294,7 @@ class Rival extends Race {
       line += (turn.apex-line)*smooth((progress+.1)/.46)
       line += (turn.exit-line)*smooth((progress-.42)/.48)
     }
-    // Commit early to the next boost. Hold the approach until the front
-    // crosses it and accelerate all the way through the pad.
+    // Start lining up for the next boost well before reaching the pad.
     if (this.s >= (boosts[this.pad] ?? Infinity)) this.pad++
     const toPad = (boosts[this.pad] ?? Infinity) - this.s
     const approach = smooth((80-toPad)/57)
@@ -244,7 +319,7 @@ class Rival extends Race {
         avoidRearEnd = gap>4 && closing>4 && gap-4.4<closing*(.42-.11*clearance) && clearance<1.6
         // A rapidly closing car has less time to clear the rear bumper.
         if (gap>3) correction += Math.min(.28,closing*.017)
-        const separation = gap>5 ? 3.4 : 2.85
+        const separation = gap>5 ? 3.4 : 3.3
         const lane = player.x+this.passSide*separation
         if ((line-player.x)*this.passSide<separation) line=lane
         attack=true
@@ -256,19 +331,28 @@ class Rival extends Race {
     if (toPad<80) {
       // Share a pad when side by side, even if taking the pass wide would
       // otherwise steer the rival off the boost.
-      const width = 3.1 + (1-approach)*limit
+      const width = 2.7 + (1-approach)*limit
       line = Math.max(-width,Math.min(width,line))
+    }
+    // Pass slower drivers on the open side of their lane.
+    for (const other of player?.traffic ?? []) {
+      const ahead = other.s-this.s
+      if (other.done || ahead < -5 || ahead>22+Math.max(0,this.speed-other.speed)) continue
+      const side = Math.sign(other.x)
+      const room = side*other.x-3.35
+      if (line*side>room) line = room*side
+      correction = Math.max(correction,.23)
     }
     line = Math.max(-limit+.45,Math.min(limit-.45,line))
     if (attack) target = this.cruise
-    // Anticipate road curvature and correct lateral displacement and heading.
-    const advance = this.speed*.18
-    const yaw = (bearing(this.s+advance)-bearing(this.s))/.18
-      + correction*(line-this.x) - 3.6*this.slip
-    this.input.right = yaw > this.yaw+.015
-    this.input.left = yaw < this.yaw-.015
-    this.input.gas = !avoidRearEnd && (this.boost > 0 || this.speed < target)
-    this.input.brake = avoidRearEnd || (!this.boost && this.speed > target+5)
+    if (this.s>finish-140) target = 72
+    if (player && !player.done) target = this.racePace(dt,player,target)
+    else this.drag = baseDrag
+    steer(this,line,correction)
+    const clear = !player || player.done || player.s<8
+    const boostRun = this.boost>0 && (clear || this.s-player.s < (player.boost ? 10 : 6))
+    this.input.gas = !avoidRearEnd && (boostRun || this.speed < target)
+    this.input.brake = avoidRearEnd || (!boostRun && this.speed > target+5)
     super.step(dt,!!player)
   }
 }
@@ -279,13 +363,18 @@ function capture(car) {
   const {s,x,slip,speed,yaw,boost,impact,checkpoint,time,elapsed,done,input} = car
   return {s,x,slip,speed,yaw,boost,impact,checkpoint,time,elapsed,done,input:{...input},
     wall:car.wall,contact:car.contact,scrape:car.scrape,airtime:car.airtime,landed:car.landed,
-    rival:car.rival && capture(car.rival)}
+    rival:car.rival && capture(car.rival),traffic:car.traffic?.map(capture),passed:car.passed,lastPass:car.lastPass}
 }
 
 export class Drive {
   constructor(profile, random = Math.random) {
     this.car = new Race(profile.command)
     this.car.rival = new Rival(random)
+    this.car.traffic = field.map((spec,i)=>new Driver(spec,i,random))
+    this.car.passed = 0
+    this.car.lastPass = null
+    this.cars = [this.car,this.car.rival,...this.car.traffic]
+    this.positions = new Float64Array(this.cars.length)
     this.tick = 0
     this.screen = capture(this.car)
     this.configure(profile)
@@ -302,22 +391,36 @@ export class Drive {
     if (!profile.fps) this.screen = this.car
   }
 
+  advanceCars() {
+    const {car,cars,positions} = this
+    for(let i=0;i<cars.length;i++){
+      positions[i]=cars[i].s
+      cars[i].start=car.start
+    }
+    car.rival.step(1/physicsHz,car)
+    for(const driver of car.traffic)driver.step(1/physicsHz)
+    car.step(1/physicsHz,true)
+    if (car.start!==null) {
+      for(let i=0;i<cars.length;i++){
+        for(let j=i+1;j<cars.length;j++)resolveContact(cars[i],cars[j],limit)
+      }
+      for(let i=0;i<cars.length;i++)cars[i].progress(positions[i])
+      for(const [i,driver] of car.traffic.entries()){
+        // Count each driver once, after clearing their front wing.
+        if(!driver.passed && car.s-driver.s>4.5){
+          driver.passed=true
+          car.passed++
+          car.lastPass=field[i].name
+        }
+      }
+    }
+  }
+
   step() {
     if (this.screen.landed) return
     const {car,profile} = this
     this.tick++
-    if (!car.landed) {
-      const rival = car.rival
-      const playerStart = car.s, rivalStart = rival.s
-      rival.start = car.start
-      rival.step(1 / physicsHz,car)
-      car.step(1 / physicsHz,true)
-      if (car.start!==null) {
-        resolveContact(car,rival,limit)
-        car.progress(playerStart)
-        rival.progress(rivalStart)
-      }
-    }
+    if (!car.landed) this.advanceCars()
     if (!profile.fps || car.start === null) return
 
     // Keep the receiver clock ticking after the car crosses the finish until
@@ -332,12 +435,11 @@ export class Drive {
     }
   }
 
-  // When the player wins, complete the rival's remaining drive
-  // without making the player wait at the finish line.
+  // After the jump, finish the rival's run with any remaining traffic.
   result() {
     if (!this.screen.done) return null
     const {rival,elapsed} = this.car
-    while (!rival.done) rival.step(1 / physicsHz)
+    while (!rival.done) this.advanceCars()
     return {player:elapsed, ai:rival.elapsed, margin:rival.elapsed-elapsed}
   }
 }

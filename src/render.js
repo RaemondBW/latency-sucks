@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {world,point} from './world.js'
-import {bearing,height,flight,finish} from './simulation.js'
+import {bearing,height,flight,finish,field} from './simulation.js'
 import {buildCar} from './car.js'
 
 function positionCar(model,state,pose){
@@ -21,6 +21,17 @@ export function createRenderer(canvas,tag,playerTag){
   const sky=world(scene)
   const player=buildCar()
   const opponent=buildCar({paint:0x00aebe,bright:0x10e6df,accent:0x59ffe3})
+  const traffic=field.map(({name,color})=>{
+    const paint=new T.Color(color)
+    const model=buildCar({paint,bright:paint.clone().lerp(new T.Color(0xffffff),.25),accent:paint,compact:true})
+    scene.add(model.car)
+    const label=document.createElement('div')
+    label.className='driverTag trafficTag'
+    label.textContent=name
+    label.style.setProperty('--tag','#'+paint.clone().lerp(new T.Color(0xffffff),.23).getHexString())
+    tag.before(label)
+    return {model,label}
+  })
   scene.add(player.car,opponent.car,new T.HemisphereLight(0xffebff,0x877099,1.4))
   const sun=new T.DirectionalLight(0xffcfac,3.7)
   sun.position.set(-5,6,-4)
@@ -42,6 +53,13 @@ export function createRenderer(canvas,tag,playerTag){
     const gap=other.s-s
     opponent.car.visible=gap>-5.1 && gap<450 && !rival.landed
     if(opponent.car.visible)positionCar(opponent,rival,other)
+    for(const [i,{model}] of traffic.entries()){
+      const driver=race.traffic[i]
+      const pose=driver.done ? flight(driver) : driver
+      const distance=pose.s-s
+      model.car.visible=distance>-4 && distance<280 && !driver.landed
+      if(model.car.visible)positionCar(model,driver,pose)
+    }
     const portrait=Math.max(0,1.38-camera.aspect)
     const grid=1-T.MathUtils.smoothstep(s,5,65)
     const offset=grid*1.75
@@ -73,6 +91,7 @@ export function createRenderer(canvas,tag,playerTag){
       playerTag.style.top=(1-pos.y)*50+'%'
     }
     tag.hidden=true
+    const occupied=[]
     if(opponent.car.visible && gap<180 && gap>-2 && !rival.done){
       const pos=point(other.s,other.x,1.7).project(camera)
       if(Math.abs(pos.x)<.91 && pos.y<.47 && pos.y>-.42){
@@ -80,7 +99,21 @@ export function createRenderer(canvas,tag,playerTag){
         tag.style.top=(1-pos.y)*50+'%'
         tag.querySelector('span').textContent=rival.boost?'BOOST':'0 ms'
         tag.hidden=false
+        occupied.push(pos)
       }
+    }
+    // Label nearby drivers only. Avoid stacking tags on a distant pack.
+    for(const [i,{model,label}] of traffic.entries()){
+      const driver=race.traffic[i]
+      label.hidden=true
+      if(!model.car.visible || driver.done || driver.s<s-1 || driver.s-s>100)continue
+      const pos=point(driver.s,driver.x,1.65).project(camera)
+      if(Math.abs(pos.x)>.9 || pos.y>.44 || pos.y<-.42)continue
+      if(occupied.some(p=>Math.abs(p.x-pos.x)<Math.max(.15,135/w) && Math.abs(p.y-pos.y)<.14))continue
+      label.style.left=(pos.x+1)*50+'%'
+      label.style.top=(1-pos.y)*50+'%'
+      label.hidden=false
+      occupied.push(pos)
     }
   }
 }

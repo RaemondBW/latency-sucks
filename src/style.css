@@ -61,9 +61,12 @@ kbd{display:inline-block;margin:0 .2cqw;background:#fff2dc;color:#271d32;min-wid
 .driverTag span{font:500 .91em 'IBM Plex Mono',monospace;color:white;margin-left:.14em}
 .driverTag:after{content:'';position:absolute;top:100%;left:50%;transform:translateX(-50%);border:.38em solid transparent;border-top-color:var(--tag)}
 #playerTag{--tag:#ffab70}
+.trafficTag{font-size:clamp(10px,1cqw,18px);letter-spacing:.06em;padding:.2em .5em;border-radius:.38em}
+#passed{color:#ffda93}
+#passed:before{content:' · ';color:white}
 #standings{top:2.5cqw;white-space:nowrap;text-align:center}
 #gap{display:inline-block;background:#18162dd9;border-radius:2em;padding:.38em .95em;color:#fff7ed;font-size:max(11px,1.25cqw)}
-#checkpoint{margin-top:.45em;font:500 1.03cqw 'IBM Plex Mono',monospace;letter-spacing:.06em}
+.progress{margin-top:.45em;font:500 max(10px,1.03cqw) 'IBM Plex Mono',monospace;letter-spacing:.06em}
 #flash{top:24%;font:2.8cqw 'Racing Sans One';color:#fff1c9}
 .chin{height:4.53cqw;position:relative;gap:1.6cqw;padding:.3cqw 1.12cqw 0}
 .led{width:.55cqw;height:.55cqw;border-radius:50%;background:#65ffc1;box-shadow:0 0 .72cqw #20ffa9,0 0 0 .21cqw #191626}
@@ -154,7 +157,8 @@ main.full:has(#veil:not([hidden])) .chin{display:none}
  #timer{font-size:7cqw}#speed{font-size:3.5cqw}#speed b{font-size:11cqw}
  #rev i{height:1.3cqw;width:1.55cqw}
  #standings{top:4%;left:auto;right:4%;transform:none}
- #checkpoint{font-size:2.55cqw}
+ .progress{font-size:2.4cqw}
+ #gap{font-size:3cqw}
  main.full #standings{top:15%}
  #flash{font-size:6cqw;top:32%}
  .chin{height:10cqw;padding:0 2cqw}

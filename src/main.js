@@ -1,6 +1,6 @@
 import './style.css'
 import {raceAudio} from './audio.js'
-import {Drive,routes,timing,carLink,cameraDefaults,physicsHz} from './simulation.js'
+import {Drive,field,routes,timing,carLink,cameraDefaults,physicsHz} from './simulation.js'
 import {createRenderer} from './render.js'
 
 const $=s=>document.querySelector(s)
@@ -116,8 +116,9 @@ function crossLine(){
 }
 function finishRun(){
   const {player,ai,margin}=drive.result()
-  $('#result h2').textContent=margin>0?'You win!':margin<0?'AI wins':'Dead heat!'
-  $('#margin').textContent=margin===0?'Same finish time':(Math.abs(Math.floor(player)-Math.floor(ai))/1000).toFixed(3)+' s apart'
+  $('#result h2').textContent=margin>0?'You win!':margin<0?'Rival wins':'Dead heat!'
+  const gap=margin===0?'Same finish time':(Math.abs(Math.floor(player)-Math.floor(ai))/1000).toFixed(3)+' s apart'
+  $('#margin').textContent=gap+' · '+drive.screen.passed+'/'+field.length+' passed'
   $('#times div:first-child strong').textContent=format(player)
   $('#times div:last-child strong').textContent=format(ai)
   $('#veil').hidden=$('#result').hidden=false
@@ -298,10 +299,11 @@ function hud(){
   const {rival,s}=drive.screen
   const lead=s-rival.s
   $('#gap').textContent=drive.screen.done?
-    (!rival.done||rival.elapsed>drive.screen.elapsed?'You win!':rival.elapsed===drive.screen.elapsed?'Dead heat!':'AI wins'):
-    rival.done?'AI finished':Math.abs(lead)<.5?'Side by side':
-    (lead>0?'1st':'2nd')+' · '+Math.round(Math.abs(lead))+' m '+(lead>0?'ahead':'behind')
+    (!rival.done||rival.elapsed>drive.screen.elapsed?'You win!':rival.elapsed===drive.screen.elapsed?'Dead heat!':'Rival wins'):
+    rival.done?'Rival finished':Math.abs(lead)<.5?'Side by side':
+    Math.round(Math.abs(lead))+' m '+(lead>0?'ahead':'behind')
   $('#checkpoint').textContent=drive.screen.done?'FINISH':'CP 0'+Math.min(3,drive.screen.checkpoint)+' / 03'
+  $('#passed').textContent=drive.screen.passed+'/'+field.length+' PASSED'
   $('#flash').hidden=drive.screen.time>=flashUntil
   $('#distance').hidden=!active || drive.screen.done
   $('#distance').textContent=(drive.screen.speed*drive.profile.total/1000).toFixed(1)+' m before response'
@@ -312,6 +314,7 @@ function frame(now){
   previous=now
   if($('#veil').hidden&&!document.hidden){
     const lastFrame=drive.screen
+    const passes=lastFrame.passed
     const prev=lastFrame.checkpoint,boost=lastFrame.boost,done=lastFrame.done
     debt+=Math.max(0,dt)
     while(debt>=1/physicsHz){
@@ -324,6 +327,9 @@ function frame(now){
     }else if(prev!==drive.screen.checkpoint||(!boost&&drive.screen.boost)){
       $('#flash').textContent=drive.screen.boost?'BOOST':'CHECKPOINT  0'+drive.screen.checkpoint
       flashUntil=drive.screen.time+900
+    }else if(drive.screen.passed>passes){
+      $('#flash').textContent='PASSED  '+drive.screen.lastPass
+      flashUntil=drive.screen.time+650
     }
     if(drive.car.start!==null){
       if(!drive.profile.fps || drive.screen!==lastFrame)dirty=true

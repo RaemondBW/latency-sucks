@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {batch,V} from './world.js'
 
-export function buildCar({paint=0xff4422,bright=0xff692f,accent=0xf59837}={}){
+export function buildCar({paint=0xff4422,bright=0xff692f,accent=0xf59837,compact=false}={}){
   const car=new T.Group(),b=batch(),wheels=[]
   const carbon=0x201d2e, ink=0x111320, silver=0xbfc0bd,white=0xfff0d4
   const box=(x,y,z,w,h,d,c)=>b.box(V(x,y,z),w,h,d,c)
@@ -37,6 +37,20 @@ export function buildCar({paint=0xff4422,bright=0xff692f,accent=0xf59837}={}){
       for(const d of [-1,1]){
         b.rod(V(k*.42,.21,z+d*.41),V(k*1.05,.4,z),.043,ink)
         b.rod(V(k*.44,.55,z+d*.42),V(k*1.05,.41,z),.035,silver)
+      }
+      if(compact){
+        // Batch the field's wheels into the chassis to keep draw calls low.
+        const hub=dx=>V(k*(1.03+dx),r,z)
+        b.rod(hub(-width/2),hub(width/2),r,0x232231,r,18)
+        for(const side of [-1,1]){
+          const face=width/2*side
+          for(const [radius,color,offset] of [[r,ink,0],[r*.77,accent,.005],[r*.65,carbon,.01],[r*.25,silver,.015]]){
+            const center=hub(face+offset*side)
+            const edge=i=>center.clone().add(V(0,Math.sin(i*Math.PI/9)*radius,Math.cos(i*Math.PI/9)*radius))
+            for(let i=0;i<18;i++)b.tri(center,edge(i),edge(i+1),color)
+          }
+        }
+        continue
       }
       const tire=new T.Mesh(new T.CylinderGeometry(r,r,width,32),new T.MeshStandardMaterial({color:0x252432,roughness:.71}))
       tire.rotation.z=Math.PI/2

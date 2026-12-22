@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {transmission} from '../src/audio.js'
 import {resolveContact, carHalfWidth} from '../src/contact.js'
-import {Race, routes, finish, flight, height, bearing, boosts, halfWidth, timing, Drive, cameraDefaults, physicsHz} from '../src/simulation.js'
+import {Race, routes, field, finish, flight, height, bearing, boosts, halfWidth, timing, Drive, cameraDefaults, physicsHz} from '../src/simulation.js'
 import {readFileSync} from 'node:fs'
 
 test('snapshot medians and vacuum floor',()=>{
@@ -237,6 +237,7 @@ test('a clean line can beat the rival and both cars jump independently',()=>{
     }
     d.step()
   }
+  assert.equal(car.passed,field.length)
   assert.ok(car.landed && car.rival.done)
   assert.ok(car.rival.airtime>0 && car.rival.airtime<car.airtime)
   const result=d.result()
@@ -315,4 +316,76 @@ test('engine revs drop on upshift without hunting between gears',()=>{
   assert.ok(after.rpm<before.rpm)
   assert.equal(transmission(16.9,after.gear,true).gear,1)
   assert.equal(transmission(11,after.gear,false).gear,0)
+})
+
+test('the rolling field launches with the race and uses the same delayed video feed',()=>{
+  const d=new Drive(timing(manila,'remote'),()=>.5)
+  const start=d.car.traffic.map(driver=>driver.s)
+  assert.equal(start.length,field.length)
+  assert.ok(start.every((s,i)=>s>0 && (!i || s>start[i-1])))
+  d.car.send('gas',true,50)
+  for(let i=0;i<10;i++)d.step()
+  assert.deepEqual(d.car.traffic.map(driver=>driver.s),start)
+  for(let i=0;i<physicsHz;i++)d.step()
+  for(const [i,driver] of d.screen.traffic.entries()){
+    assert.equal(driver.time,d.screen.time)
+    assert.ok(driver.s>start[i] && driver.s<d.car.traffic[i].s)
+  }
+})
+
+test('a pass counts once after clearing the car and appears with the video',()=>{
+  const d=new Drive(timing(manila,'remote'),()=>.5)
+  const car=d.car,first=car.traffic[0]
+  car.s=first.s+4.3
+  car.speed=55
+  car.send('gas',true)
+  d.step()
+  assert.equal(car.passed,0)
+  for(let i=0;i<4;i++)d.step()
+  assert.equal(car.passed,1)
+  assert.equal(d.screen.passed,0)
+  for(let i=0;i<physicsHz/3;i++)d.step()
+  assert.equal(d.screen.passed,1)
+  assert.equal(d.screen.lastPass,field[0].name)
+  first.s=car.s+8
+  for(let i=0;i<physicsHz/2;i++)d.step()
+  assert.ok(car.s>first.s+4.5)
+  assert.equal(car.passed,1)
+})
+
+test('traffic collides with the player and with other drivers',()=>{
+  for(const playerDriving of [true,false]){
+    const d=new Drive(timing(manila,'zero'),()=>.5)
+    const [first,second]=d.car.traffic
+    const [rear,front]=playerDriving?[d.car,first]:[first,second]
+    rear.s=front.s-4.4
+    rear.speed=50
+    rear.x=front.x
+    d.car.send('gas',true)
+    d.step()
+    assert.ok(rear.contact && front.contact)
+    assert.ok(rear.speed<50 && front.speed>front.cruise)
+  }
+})
+
+test('the rival stays in contention through wall hits and loses its catch-up assist for the sprint',()=>{
+  const d=new Drive(timing(manila,'remote'),()=>.5)
+  const car=d.car,ai=car.rival
+  car.send('gas',true)
+  const samples=[420,890,1360,1720]
+  let close=0,ticks=0
+  for(let i=0;i<physicsHz*60 && !car.done && !ai.done;i++){
+    d.step()
+    ticks++
+    const gap=Math.abs(car.s-ai.s)
+    if(gap<20)close++
+    if(car.s>=samples[0]){
+      assert.ok(gap<35,'gap at '+samples[0]+' m was '+gap)
+      samples.shift()
+    }
+    if(ai.s>=finish-79)assert.equal(ai.drag,car.drag)
+  }
+  assert.ok(car.wall)
+  assert.equal(samples.length,0)
+  assert.ok(close/ticks>.8)
 })
