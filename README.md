@@ -8,16 +8,20 @@ Race a zero-lag rival and overtake seven other AI drivers on a 1.8 km fictional 
 
 [Play Latency Sucks on GitHub Pages](https://raemond.com/latency-sucks/) in a WebGL 2 browser. To play offline, save the page as HTML only or open a local build of `dist/index.html`.
 
-- Hold **W** or **↑** to accelerate. Steer with **A/D** or **←/→**. Brake with **S** or **↓**.
+- Hold **W**, **↑**, or the touch accelerator through the five red lights to launch on green. Keep holding to accelerate. Steer with **A/D** or **←/→**. Brake with **S** or **↓**.
 - Press **R** to restart, **M** to mute or unmute, and **F** to toggle the enlarged view. Touch controls appear on phones. Audio starts on your first driving input and remembers your mute setting.
-- Select the location in the top right to pause and change city or delay mode. The clock starts on the first throttle press, including the initial delay. A change of settings during a run disqualifies it from personal bests.
+- Select the location in the top right to pause and change city or delay mode. A change of settings during a run disqualifies it from personal bests.
 - The bottom readout estimates how far the car would move at its current speed during one response delay. Browser storage keeps best times for each location, mode and camera configuration, with one shared zero-lag baseline.
 
 ## On the track
 
 You drive the orange car. Seven AI drivers are already up the road, each with a different color, pace and preferred line. Some take the turquoise boost pads. The **PASSED** counter credits you once per driver when you clear their car. You can pass all seven in a clean run.
 
-The teal **RIVAL** starts beside you on your first throttle press. Only the two of you race for the finish time. The rival has no simulated delay. It targets all four boosts, looks for passing lanes through traffic, and varies its braking and cornering each run. Blue exhaust trails indicate a boost.
+The first throttle press starts the lights. After a short randomized pause on the fifth red light, the race clock, the teal **RIVAL** beside you and the seven drivers ahead all start on green, even if you released the throttle.
+
+In Remote mode, green travels through the car camera and video pipeline. When it reaches your screen, the game sends any held throttle through the control link and actuator. The opening gap shows the time between green and your car accelerating, including any time you waited to press the throttle. Hold through green in zero-lag mode for an even start.
+
+Only you and the rival race for the finish time. The rival has no simulated delay. It targets all four boosts, looks for passing lanes through traffic, and varies its braking and cornering each run. Blue exhaust trails indicate a boost.
 
 The rival follows its own race plan all the way to the finish. It keeps pushing when you fall behind and uses the same drag as your car. It can still brake for corners and avoid a rear-end collision.
 

@@ -30,6 +30,10 @@
               <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
             </button>
           </header>
+          <div id="startLights">
+            <div class="lamps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+            <div id="signal" role="status"></div>
+          </div>
           <div id="standings" hidden><div id="gap"></div><div class="progress"><span id="checkpoint"></span><span id="passed"></span></div></div>
           <div id="distance" hidden></div>
           <div id="flash" hidden></div>
@@ -39,7 +43,7 @@
             <div id="best">BEST <span>--:--.---</span></div>
           </div>
           <div id="speed"><div id="crash" hidden></div><div><b>000</b> KM/H</div><div id="rev"></div></div>
-          <button id="drive"><span class="desktopHint">Hold <kbd>W</kbd> or <kbd>↑</kbd> to drive</span><span class="touchHint">Hold to drive</span></button>
+          <button id="drive"><span class="desktopHint">Hold <kbd>W</kbd> or <kbd>↑</kbd> to launch</span><span class="touchHint">Hold to launch</span></button>
           <div id="touch">
             <button data-key="left" aria-label="Left">‹</button><button data-key="right" aria-label="Right">›</button>
             <button data-key="brake" aria-label="Brake">↓</button><button data-key="gas" aria-label="Accelerate">↑</button>

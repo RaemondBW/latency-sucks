@@ -27,6 +27,8 @@ export const cameraDefaults = Object.freeze({
   fps: 30, readout: 10, encode: 30, buffer: 30, decode: 20, display: 8, actuator: 15
 })
 export const physicsHz = 240
+export const green = 6
+const lightInterval = 450
 
 // The camera samples actual simulation states. Half a frame is the average
 // wait used in the UI only. Never queue that wait a second time.
@@ -93,6 +95,8 @@ export class Race {
     this.delay=delay
     this.time=0
     this.start=null
+    this.gridAt=null
+    this.launchDelay=null
     this.elapsed=0
     this.queue=[]
     this.input={}
@@ -112,6 +116,11 @@ export class Race {
     this.airtime=0
     this.landed=false
     this.mixed=false
+  }
+  get lights(){
+    if(this.gridAt===null || this.time<this.gridAt)return 0
+    if(this.time>=this.start)return green
+    return Math.min(green-1,1+Math.floor((this.time-this.gridAt)/lightInterval))
   }
   get recovery(){
     return this.crash ? Math.max(0,1-(this.time-this.crash.time)/this.crash.duration) : 0
@@ -224,7 +233,7 @@ class Driver extends Race {
   }
 
   step(dt) {
-    if (!this.done && this.start!==null) {
+    if (!this.done && this.start!==null && this.time+dt*1000>=this.start) {
       // Hold a predictable side through the bend, leaving the middle open.
       const turn = bearing(this.s+35)-bearing(this.s)
       let line = this.side*this.lane + turn*2 + .65*Math.sin(this.s/51+this.phase)
@@ -345,6 +354,7 @@ class Rival extends Race {
 function capture(car) {
   const {s,x,slip,speed,yaw,boost,impact,checkpoint,time,elapsed,done,input} = car
   return {s,x,slip,speed,yaw,boost,impact,checkpoint,time,elapsed,done,input:{...input},
+    lights:car.lights,launchDelay:car.launchDelay,
     crash:car.crash,recovery:car.recovery,wall:car.wall,contact:car.contact,scrape:car.scrape,airtime:car.airtime,landed:car.landed,
     rival:car.rival && capture(car.rival),traffic:car.traffic?.map(capture),passed:car.passed,lastPass:car.lastPass}
 }
@@ -352,8 +362,11 @@ function capture(car) {
 export class Drive {
   constructor(profile, random = Math.random) {
     this.car = new Race(profile.command)
+    this.gridInputs = new Set()
+    this.greenTick = null
     this.car.rival = new Rival(random)
     this.car.traffic = field.map((spec,i)=>new Driver(spec,i,random))
+    this.countdown = (green-1)*lightInterval+600+random()*750
     this.car.passed = 0
     this.car.lastPass = null
     this.cars = [this.car,this.car.rival,...this.car.traffic]
@@ -361,6 +374,26 @@ export class Drive {
     this.tick = 0
     this.screen = capture(this.car)
     this.configure(profile)
+  }
+
+  // Hold controls at the operator until green is visible. A press and
+  // release during the countdown must never become a queued launch.
+  send(key,down,offsetMs=0) {
+    if (!this.gridInputs) {
+      this.car.send(key,down,offsetMs)
+      return
+    }
+    if (down) this.gridInputs.add(key)
+    else this.gridInputs.delete(key)
+    if (this.car.start===null && key==='gas' && down) {
+      this.car.gridAt=this.car.time+offsetMs
+      this.car.start=this.car.gridAt+this.countdown
+    }
+  }
+
+  releaseGrid(offsetMs=0) {
+    for (const key of this.gridInputs) this.car.send(key,true,offsetMs)
+    this.gridInputs=null
   }
 
   configure(profile) {
@@ -383,7 +416,11 @@ export class Drive {
     car.rival.step(1/physicsHz,car)
     for(const driver of car.traffic)driver.step(1/physicsHz)
     car.step(1/physicsHz,true)
-    if (car.start!==null) {
+    if (car.start!==null && car.time>=car.start) {
+      if (this.greenTick===null) this.greenTick=this.tick
+      if (car.launchDelay===null && car.input.gas && !car.input.brake) {
+        car.launchDelay=(this.tick-this.greenTick)*1000/physicsHz
+      }
       for(let i=0;i<cars.length;i++){
         for(let j=i+1;j<cars.length;j++)resolveContact(cars[i],cars[j],limit)
       }
@@ -403,6 +440,11 @@ export class Drive {
     if (this.screen.landed) return
     const {car,profile} = this
     this.tick++
+    // With a direct view, issue held controls at green itself. Zero lag
+    // then launches both cars on exactly the same physics tick.
+    if (!profile.fps && this.gridInputs && car.gridAt!==null && car.time+1000/physicsHz>=car.start) {
+      this.releaseGrid(Math.max(0,car.start-car.time))
+    }
     if (!car.landed) this.advanceCars()
     if (!profile.fps || car.start === null) return
 
@@ -416,6 +458,9 @@ export class Drive {
     while (this.frames.length && this.frames[0].arrives <= now) {
       this.screen = this.frames.shift().frame
     }
+    // The video path already includes sampling, encoding and delivery.
+    // The normal command queue adds the outbound leg exactly once.
+    if (this.gridInputs && this.screen.lights===green) this.releaseGrid()
   }
 
   // After the jump, finish the rival's run with any remaining traffic.

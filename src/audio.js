@@ -1,4 +1,4 @@
-import {flight} from './simulation.js'
+import {flight,green} from './simulation.js'
 
 // Speed at the top of each gear in m/s. Hysteresis keeps a steady throttle
 // near a shift point from flipping the gearbox back and forth.
@@ -92,6 +92,12 @@ export function raceAudio(ctx) {
       data[i]=(wave*3+random()*.4)*Math.min(1,t*80)*Math.exp(-t*5)
     }
   })
+  const signal=buffer(ctx,.24,(data,rate)=>{
+    for(let i=0;i<data.length;i++){
+      const t=i/rate
+      data[i]=(Math.sin(tau*540*t)+.18*Math.sin(tau*1080*t))*Math.min(1,t*200)*Math.exp(-t*24)
+    }
+  })
   const shift=buffer(ctx,.09,(data,rate)=>{
     for(let i=0;i<data.length;i++){
       const t=i/rate
@@ -155,7 +161,7 @@ export function raceAudio(ctx) {
   }).catch(error=>console.warn('Impact sounds unavailable',error))
   const skid=loop(noise,'bandpass',1260,14),turbo=loop(noise,'bandpass',2700,2.7)
   let splashed=false,audible=false,lastWall,lastContact,lastTime=-1
-  let lastHit=-Infinity,lastStrength=0
+  let lastHit=-Infinity,lastStrength=0,lastLight=0
   function impact(hit,wall,now) {
     if(!impacts || now-hit.time>250)return
     // Scrubbing along a barrier or another car should not retrigger a
@@ -179,6 +185,10 @@ export function raceAudio(ctx) {
     if(!audible || car.time===lastTime)return
     if(car.time<lastTime)lastHit=-Infinity
     lastTime=car.time
+    if(car.lights && car.lights!==lastLight && car.elapsed<250){
+      play(signal,0,.46,car.lights===green ? 1.65 : 1)
+    }
+    lastLight=car.lights
     const wall=car.wall!==lastWall && car.wall
     const contact=car.contact!==lastContact && car.contact
     if(wall && (!contact || wall.strength>=contact.strength))impact(wall,true,car.time)

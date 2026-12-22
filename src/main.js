@@ -1,6 +1,6 @@
 import './style.css'
 import {raceAudio} from './audio.js'
-import {Drive,field,routes,timing,carLink,cameraDefaults,physicsHz} from './simulation.js'
+import {Drive,field,routes,timing,carLink,cameraDefaults,physicsHz,green} from './simulation.js'
 import {createRenderer} from './render.js'
 
 const $=s=>document.querySelector(s)
@@ -70,7 +70,7 @@ function press(source,key,down){
   else held.delete(source)
   if(was===active())return
   // Include time since the last physics tick so a slow frame cannot erase input lag.
-  drive.car.send(key,down,Math.min(250,Math.max(0,performance.now()-previous))+debt*1000)
+  drive.send(key,down,Math.min(250,Math.max(0,performance.now()-previous))+debt*1000)
   if(down)startSound()
   all('[data-key="'+key+'"]').forEach(el=>el.classList.toggle('pressed',down))
 }
@@ -292,10 +292,21 @@ const rev=Array.from({length:16},()=>{
 })
 function hud(){
   const active=drive.car.start!==null
-  $('#drive').style.visibility=active?'hidden':''
+  const {lights,elapsed,launchDelay}=drive.screen
+  const go=lights===green
+  const showLights=!go || elapsed<1050
+  $('#startLights').hidden=!showLights
+  if(showLights){
+    $('#startLights').classList.toggle('go',go)
+    all('.lamps i').forEach((lamp,i)=>lamp.classList.toggle('lit',i<lights))
+    const label=go?'GO!':lights===green-1?'SET':lights?'READY':''
+    if($('#signal').textContent!==label)$('#signal').textContent=label
+  }
+  const holding=[...held.values()].includes('gas')
+  $('#drive').style.visibility=active && (holding || launchDelay!==null)?'hidden':''
   $('#timer').textContent=format(drive.screen.elapsed)
   $('#speed b').textContent=String(Math.round(drive.screen.speed*3.6)).padStart(3,'0')
-  $('#standings').hidden=!active
+  $('#standings').hidden=showLights
   const {rival,s,crash,recovery,done}=drive.screen
   const recovering=!done && recovery>0
   $('#impact').style.opacity=recovering ? recovery**2 : 0
@@ -309,12 +320,14 @@ function hud(){
   const lead=s-rival.s
   $('#gap').textContent=drive.screen.done?
     (!rival.done||rival.elapsed>drive.screen.elapsed?'You win!':rival.elapsed===drive.screen.elapsed?'Dead heat!':'Rival wins'):
-    rival.done?'Rival finished':Math.abs(lead)<.5?'Side by side':
+    rival.done?'Rival finished':
+    launchDelay!==null && elapsed<3100?(launchDelay===0?'Even start':Math.round(launchDelay)+' ms behind'):
+    Math.abs(lead)<.5?'Side by side':
     Math.round(Math.abs(lead))+' m '+(lead>0?'ahead':'behind')
   $('#checkpoint').textContent=drive.screen.done?'FINISH':'CP 0'+Math.min(3,drive.screen.checkpoint)+' / 03'
   $('#passed').textContent=drive.screen.passed+'/'+field.length+' PASSED'
   $('#flash').hidden=drive.screen.time>=flashUntil
-  $('#distance').hidden=!active || drive.screen.done
+  $('#distance').hidden=launchDelay===null || drive.screen.done
   $('#distance').textContent=(drive.screen.speed*drive.profile.total/1000).toFixed(1)+' m before response'
   rev.forEach((el,i)=>el.classList.toggle('on',i<=drive.screen.speed/5))
 }

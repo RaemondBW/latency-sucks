@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {transmission,impactMix} from '../src/audio.js'
 import {resolveContact, carHalfWidth} from '../src/contact.js'
-import {Race, routes, field, finish, flight, height, bearing, boosts, halfWidth, timing, Drive, cameraDefaults, physicsHz} from '../src/simulation.js'
+import {Race, routes, field, finish, flight, height, bearing, boosts, halfWidth, timing, Drive, cameraDefaults, physicsHz, green} from '../src/simulation.js'
 import {readFileSync} from 'node:fs'
 
 test('snapshot medians and vacuum floor',()=>{
@@ -179,25 +179,79 @@ test('steering changes position, barriers contain the car and the finish stops t
   assert.equal(r.elapsed,time)
 })
 
-test('rival starts on the throttle timestamp, before a delayed player, and shares the camera',()=>{
-  const d=new Drive(timing(manila,'remote'))
+test('held throttle waits for the first green frame and then travels through the control link',()=>{
+  for(const fps of [30,60]){
+    const profile=timing(manila,'remote',{...cameraDefaults,fps})
+    const frameTicks=physicsHz/fps
+    for(let phase=0;phase<frameTicks;phase++){
+      const d=new Drive(profile,()=>.5)
+      for(let i=0;i<phase;i++)d.step()
+      d.send('gas',true,7)
+      const lights=new Set()
+      while(d.car.lights!==green && d.tick<physicsHz*4){
+        lights.add(d.screen.lights)
+        assert.equal(d.car.elapsed,0)
+        assert.equal(d.car.rival.s,0)
+        assert.equal(d.car.s,0)
+        d.step()
+      }
+      const start=d.tick
+      assert.deepEqual([...lights],[0,1,2,3,4,5])
+      assert.equal(d.car.rival.start,d.car.start)
+      assert.ok(d.car.rival.speed>0)
+      assert.equal(d.screen.rival.speed,0)
+      assert.equal(d.car.queue.length,0)
+      while(d.screen.lights!==green && d.tick<physicsHz*5)d.step()
+      const visible=d.tick
+      assert.equal(visible,Math.ceil(start/frameTicks)*frameTicks+Math.ceil(profile.delivery/tickMs))
+      assert.equal(d.screen.rival.time,d.screen.time)
+      assert.ok(d.screen.rival.s>0 && d.screen.rival.s<d.car.rival.s)
+      assert.equal(d.car.speed,0)
+      assert.equal(d.car.queue.length,1)
+      assert.equal(d.car.queue[0].sent,d.car.time)
+      while(!d.car.speed && d.tick<physicsHz*6)d.step()
+      assert.equal(d.tick-visible,Math.ceil(profile.command/tickMs))
+      for(let i=0;i<physicsHz;i++)d.step()
+      assert.equal(d.screen.launchDelay,(visible-start+Math.ceil(profile.command/tickMs))*1000/physicsHz)
+    }
+  }
+})
+
+test('direct views apply their delay once and zero lag launches both cars together',()=>{
+  for(const mode of ['zero','light','ping']){
+    const profile=timing(manila,mode)
+    const d=new Drive(profile,()=>.5)
+    d.send('gas',true,7)
+    for(let i=0;i<physicsHz*4 && !d.car.speed;i++)d.step()
+    assert.ok(d.car.speed>0)
+    assert.ok(Math.abs(d.car.launchDelay-profile.total)<tickMs)
+    if(mode==='zero'){
+      assert.equal(d.car.launchDelay,0)
+      assert.equal(d.car.speed,d.car.rival.speed)
+    }
+  }
+})
+
+test('releasing controls before green leaves the player parked while the field races',()=>{
+  const d=new Drive(timing(manila,'remote'),()=>.5)
+  const ahead=d.car.traffic[0].s
+  d.send('gas',true)
+  d.send('left',true)
   for(let i=0;i<physicsHz;i++)d.step()
-  assert.equal(d.car.rival.s,0)
-  d.car.send('gas',true,10)
-  d.step()
-  d.step()
-  assert.equal(d.car.rival.s,0)
-  d.step()
-  assert.equal(d.car.rival.start,d.car.start)
-  assert.equal(d.car.rival.delay,0)
-  assert.ok(d.car.rival.speed>0)
-  assert.equal(d.car.speed,0)
-  assert.equal(d.screen.rival.speed,0)
+  assert.equal(d.car.traffic[0].s,ahead)
+  d.send('gas',false)
+  d.send('left',false)
+  for(let i=0;i<physicsHz*3;i++)d.step()
+  assert.equal(d.screen.lights,green)
+  assert.ok(d.screen.elapsed>0 && d.screen.rival.s>0 && d.screen.traffic[0].s>ahead)
+  assert.equal(d.car.s,0)
+  assert.equal(d.car.launchDelay,null)
+  assert.deepEqual(d.car.input,{})
+  const expected=d.car.elapsed+d.profile.command
+  d.send('gas',true)
   for(let i=0;i<physicsHz;i++)d.step()
-  assert.ok(d.screen.rival.s>0)
-  assert.ok(d.screen.rival.s<d.car.rival.s)
-  assert.equal(d.screen.rival.time,d.screen.time)
-  assert.equal(d.result(),null)
+  assert.ok(d.screen.speed>0)
+  assert.ok(Math.abs(d.screen.launchDelay-expected)<tickMs)
 })
 
 test('AI varies its pace and targets all four boosts on an open road',()=>{
@@ -227,13 +281,13 @@ test('AI varies its pace and targets all four boosts on an open road',()=>{
 test('a clean line can beat the rival and both cars jump independently',()=>{
   const d=new Drive(timing(manila,'zero'),()=>.95)
   const car=d.car
-  car.send('gas',true)
+  d.send('gas',true)
   for(let i=0;i<physicsHz*45&&!car.landed;i++){
     // 30 Hz keyboard steering. Stay centered and keep the throttle open.
     if(i%8===0){
       const yaw=(bearing(car.s+car.speed*.18)-bearing(car.s))/.18-.15*car.x-3.6*car.slip
-      car.send('right',yaw>car.yaw+.08)
-      car.send('left',yaw<car.yaw-.08)
+      d.send('right',yaw>car.yaw+.08)
+      d.send('left',yaw<car.yaw-.08)
     }
     d.step()
   }
