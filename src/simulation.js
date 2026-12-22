@@ -255,17 +255,21 @@ class Rival extends Race {
   constructor(random) {
     super(0)
     this.x = 3.5
-    this.cruise = 59 + random()*3
+    this.passSpacing = 3.05 + random()*.3
     this.passSide = 0
     this.pad = 0
-    const pace = 44 + random()*6
+    // Reserve some of the available .94 rad/s of steering for corrections.
+    // The peak slope of the smoothstep used in bearing() is 1.5.
+    const cornerYaw = .66 + random()*.14
     this.plan = bends.map(([start,end,heading],i) => {
-      const direction = Math.sign(heading - (bends[i-1]?.[2] ?? 0))
+      const angle = heading - (bends[i-1]?.[2] ?? 0)
+      const direction = Math.sign(angle)
+      const curvature = 1.5*Math.abs(angle)/(end-start)
       return {
         start, end,
-        brakeAt: start + 13 - random()*22,
+        liftAt: start + random()*14,
         direction,
-        speed: i === 0 ? 53 + random()*5 : pace + random()*8 - 4,
+        speed: (cornerYaw + random()*.04 - .02)/curvature,
         apex: direction * (1 + random()*4),
         exit: -direction * (1 + random()*4),
       }
@@ -280,11 +284,11 @@ class Rival extends Race {
     }
     if (this.s > this.plan[this.corner]?.end) this.corner++
     const turn = this.plan[this.corner]
-    let target = this.cruise
+    let target = Infinity
     let line = this.plan[this.corner-1]?.exit ?? 3.5
     if (turn) {
       const progress = (this.s-turn.start)/(turn.end-turn.start)
-      if (this.s >= turn.brakeAt && progress < .51) target = turn.speed
+      if (this.s >= turn.liftAt && progress < .45) target = turn.speed
       // Ease from the previous exit to the inside of the bend and back out.
       line += (turn.apex-line)*smooth((progress+.1)/.46)
       line += (turn.exit-line)*smooth((progress-.42)/.48)
@@ -293,13 +297,12 @@ class Rival extends Race {
     if (this.s >= (boosts[this.pad] ?? Infinity)) this.pad++
     const toPad = (boosts[this.pad] ?? Infinity) - this.s
     const approach = smooth((80-toPad)/57)
-    const onAttack = toPad<42 || this.boost>0
     if (toPad<80) line *= 1-approach
-    let attack = onAttack, correction = .15, avoidRearEnd = false
+    let correction = .15, avoidRearEnd = false
     if (player && !player.done) {
       const gap = player.s-this.s
       const closing = Math.max(0,this.speed-player.speed)
-      const passDistance = Math.min(65,32+closing)
+      const passDistance = Math.min(65,9+closing*1.3)
       if (gap>=passDistance || gap < -6) this.passSide = 0
       if (gap>=-6 && gap<passDistance) {
         // Pick the inside lane when possible, then stick with the pass so
@@ -314,11 +317,11 @@ class Rival extends Race {
         avoidRearEnd = gap>4 && closing>4 && gap-4.4<closing*(.42-.11*clearance) && clearance<1.6
         // A rapidly closing car has less time to clear the rear bumper.
         if (gap>3) correction += Math.min(.28,closing*.017)
-        const separation = gap>5 ? 3.4 : 3.3
-        const lane = player.x+this.passSide*separation
-        if ((line-player.x)*this.passSide<separation) line=lane
-        attack=true
-      } else if (gap < -6 && gap > -20 && this.s>25) {
+        // Leave room for the player's lateral motion as we draw alongside.
+        const drift = player.speed*Math.sin(player.slip)*.2
+        const spacing = this.passSpacing + Math.max(0,drift*this.passSide)
+        if ((line-player.x)*this.passSide<spacing) line = player.x+this.passSide*spacing
+      } else if (gap < -6 && gap > -20 && this.s>25 && toPad>80) {
         // Defend the inside before the player draws alongside.
         line += ((turn?.direction ?? 0)*2.4-line)*.65
       }
@@ -326,7 +329,7 @@ class Rival extends Race {
     if (toPad<80) {
       // Share a pad when side by side, even if taking the pass wide would
       // otherwise steer the rival off the boost.
-      const width = 2.7 + (1-approach)*limit
+      const width = 2.85 + (limit-2.85)*(1-smooth((80-toPad)/38))
       line = Math.max(-width,Math.min(width,line))
     }
     // Pass slower drivers on the open side of their lane.
@@ -339,12 +342,11 @@ class Rival extends Race {
       correction = Math.max(correction,.23)
     }
     line = Math.max(-limit+.45,Math.min(limit-.45,line))
-    if (attack) target = this.cruise
-    if (this.s>finish-140) target = 72
     steer(this,line,correction)
-    const boostRun = this.boost>0
-    this.input.gas = !avoidRearEnd && (boostRun || this.speed < target)
-    this.input.brake = avoidRearEnd || (!boostRun && this.speed > target+5)
+    // Carry boost speed out of corners. Lift only on a tight entry and
+    // save the brakes for a car we can't get around in time.
+    this.input.gas = !avoidRearEnd && (this.boost>0 || toPad<42 || this.speed<target)
+    this.input.brake = avoidRearEnd
     super.step(dt,!!player)
   }
 }

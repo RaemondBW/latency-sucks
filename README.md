@@ -21,9 +21,9 @@ The first throttle press starts the lights. After a short randomized pause on th
 
 In Remote mode, green travels through the car camera and video pipeline. When it reaches your screen, the game sends any held throttle through the control link and actuator. The opening gap shows the time between green and your car accelerating, including any time you waited to press the throttle. Hold through green in zero-lag mode for an even start.
 
-Only you and the rival race for the finish time. The rival has no simulated delay. It targets all four boosts, looks for passing lanes through traffic, and varies its braking and cornering each run. Blue exhaust trails indicate a boost.
+Only you and the rival race for the finish time. The rival has no simulated delay. It targets all four boosts, looks for passing lanes through traffic, and varies its passing distance and cornering line each run. Blue exhaust trails indicate a boost.
 
-The rival follows its own race plan all the way to the finish. It keeps pushing when you fall behind and uses the same drag as your car. It can still brake for corners and avoid a rear-end collision.
+The rival follows its own race plan all the way to the finish. It keeps pushing when you fall behind and uses the same drag as your car. It carries boost speed through sweeping bends, lifts off the throttle for tight turns and brakes to avoid rear-ending you.
 
 All nine cars can collide. A hard wall hit can take away up to 78% of your speed. A heavy side impact slows both cars. If you rear-end a slower driver, you take the penalty and push them forward.
 

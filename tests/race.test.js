@@ -254,13 +254,13 @@ test('releasing controls before green leaves the player parked while the field r
   assert.ok(Math.abs(d.screen.launchDelay-expected)<tickMs)
 })
 
-test('AI varies its pace and targets all four boosts on an open road',()=>{
+test('rival clears traffic in under 30 seconds with all four boosts at varied corner speeds',()=>{
   const times=[]
   for(const choice of [.05,.5,.95]){
     const d=new Drive(timing(manila,'remote'),()=>choice)
     const ai=d.car.rival
-    d.car.send('gas',true)
-    d.car.send('brake',true)
+    d.send('gas',true)
+    d.send('gas',false)
     const pads=[]
     for(let i=0;i<physicsHz*40&&!ai.done;i++){
       const before=ai.s
@@ -272,7 +272,9 @@ test('AI varies its pace and targets all four boosts on an open road',()=>{
     }
     assert.equal(pads.length,boosts.length)
     assert.equal(ai.checkpoint,4)
-    assert.ok(ai.done)
+    assert.ok(ai.done && ai.elapsed<30000)
+    assert.equal(ai.contact,null)
+    assert.equal(ai.wall,null)
     times.push(ai.elapsed)
   }
   assert.ok(times[0]>times[2])
@@ -295,7 +297,7 @@ test('a clean line can beat the rival and both cars jump independently',()=>{
   assert.ok(car.landed && car.rival.done)
   assert.ok(car.rival.airtime>0 && car.rival.airtime<car.airtime)
   const result=d.result()
-  assert.ok(result.margin>0)
+  assert.ok(result.margin>0 && result.margin<1000)
   assert.equal(result.margin,result.ai-result.player)
   assert.deepEqual(d.result(),result)
 })
