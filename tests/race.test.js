@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {transmission} from '../src/audio.js'
+import {transmission,impactMix} from '../src/audio.js'
 import {resolveContact, carHalfWidth} from '../src/contact.js'
 import {Race, routes, field, finish, flight, height, bearing, boosts, halfWidth, timing, Drive, cameraDefaults, physicsHz} from '../src/simulation.js'
 import {readFileSync} from 'node:fs'
@@ -376,26 +376,48 @@ test('traffic collides with the player and with other drivers',()=>{
   }
 })
 
-test('the rival can pull away during a crash, then resumes racing at close range',()=>{
-  const d=new Drive(timing(manila,'remote'),()=>.5)
-  const car=d.car,ai=car.rival
-  car.send('gas',true)
-  let hit,leadBefore,openedGap=false,rejoined=false,sprint=false
-  for(let i=0;i<physicsHz*60 && !car.done && !ai.done;i++){
-    d.step()
-    const lead=ai.s-car.s
-    if(!hit && car.crash){
-      hit=car.crash
-      leadBefore=lead
-    }
-    if(hit && car.time-hit.time<1000 && lead>leadBefore+10)openedGap=true
-    if(openedGap && Math.abs(lead)<10)rejoined=true
-    if(ai.s>=finish-79){
-      sprint=true
-      assert.equal(ai.drag,car.drag)
+test('a leading rival stays on its own pace through boosts and bends when the player slows',()=>{
+  const stopped=new Drive(timing(manila,'zero'),()=>.5)
+  const moving=new Drive(timing(manila,'zero'),()=>.5)
+  for(const d of [stopped,moving]){
+    d.car.send('gas',true)
+    d.car.send('brake',true)
+    for(let i=0;i<4*physicsHz;i++)d.step()
+  }
+  moving.car.send('brake',false)
+  let boosted=false
+  for(let i=0;i<5*physicsHz;i++){
+    stopped.step()
+    moving.step()
+    const ai=moving.car.rival
+    assert.equal(ai.speed,stopped.car.rival.speed)
+    assert.equal(ai.s,stopped.car.rival.s)
+    if(ai.boost>0){
+      boosted=true
+      assert.ok(ai.input.gas && !ai.input.brake)
     }
   }
-  assert.ok(openedGap && rejoined && sprint)
+  assert.ok(boosted && moving.car.s>100 && stopped.car.s===0)
+})
+
+test('the rival can finish while the player is still recovering from repeated crashes',()=>{
+  const d=new Drive(timing(manila,'remote'),()=>.5)
+  d.car.send('gas',true)
+  for(let i=0;i<physicsHz*45&&!d.screen.rival.done;i++)d.step()
+  assert.ok(d.screen.crash && d.screen.rival.done)
+  assert.ok(d.screen.s<finish-100)
+  assert.equal(d.result(),null)
+})
+
+test('soft taps stay muted while hard rail and body impacts have different mixes',()=>{
+  const tap=impactMix(.25,false)
+  const body=impactMix(1,false)
+  const rail=impactMix(1,true)
+  assert.equal(tap.crunch,0)
+  assert.equal(tap.rail,0)
+  assert.ok(tap.thud<body.thud/3)
+  assert.ok(rail.rail>body.rail && body.crunch>rail.crunch)
+  assert.ok(body.pitch<tap.pitch)
 })
 
 test('a direct wall hit costs much more than a scrape and briefly cuts power and boost',()=>{

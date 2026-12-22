@@ -19,11 +19,11 @@ You drive the orange car. Seven AI drivers are already up the road, each with a 
 
 The teal **RIVAL** starts beside you on your first throttle press. Only the two of you race for the finish time. The rival has no simulated delay. It targets all four boosts, looks for passing lanes through traffic, and varies its braking and cornering each run. Blue exhaust trails indicate a boost.
 
-The rival adapts to your recent speed and the gap between you. It eases off when far ahead and gets up to 30% less drag when chasing from behind. This assistance fades out before the final 80 m. Your own physics and latency stay the same.
+The rival follows its own race plan all the way to the finish. It keeps pushing when you fall behind and uses the same drag as your car. It can still brake for corners and avoid a rear-end collision.
 
 All nine cars can collide. A hard wall hit can take away up to 78% of your speed. A heavy side impact slows both cars. If you rear-end a slower driver, you take the penalty and push them forward.
 
-Hard crashes cancel boost and reduce engine power for up to one second. You can still steer and brake. The red warning above the speedometer shows how much speed you lost, and the bar fills as power returns. Boost pads work again at full power. The rival briefly stops adjusting its pace after either of you crashes.
+Hard crashes cancel boost and reduce engine power for up to one second. You can still steer and brake. The red warning above the speedometer shows how much speed you lost, and the bar fills as power returns. Boost pads work again at full power.
 
 The track ends in a ramp over the bay. Your clock and personal best lock at the line. Both times and your pass total appear after splashdown. Press **R** at any time to race again.
 
@@ -75,3 +75,12 @@ npm run preview
 The build creates a self-contained `dist/index.html`. On pushes to `main`, [GitHub Actions](.github/workflows/pages.yml) runs the tests, builds the game and publishes `dist/` to GitHub Pages. No server, API keys, external fonts, or base path configuration are required.
 
 The original geometry and room illustration are created in this project. Three.js and bundled font license notices are included in the generated HTML.
+
+## Sound credits
+
+The following CC0 recordings from Freesound were trimmed, filtered and mixed for the game. All four clips are embedded in the offline build.
+
+- [Car Crash by squareal](https://freesound.org/people/squareal/sounds/237375/) provides the crunch on hard hits.
+- [Metal impact by qubodup](https://freesound.org/people/qubodup/sounds/859154/) adds weight to barrier hits.
+- [Car door closing by metrostock99](https://freesound.org/people/metrostock99/sounds/345065/) supplies the short body thump.
+- [Metal scrape on concrete by Rvgerxini](https://freesound.org/people/Rvgerxini/sounds/488901/) plays as you scrape along a wall.

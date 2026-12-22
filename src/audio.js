@@ -41,22 +41,34 @@ function motorLoop(ctx,intake) {
   })
 }
 
-// Two different impact sounds. The rail has a ringing metallic tail, while
-// car contact has a low body thump followed by a short cluster of rattles.
-function crash(ctx,wall) {
-  return buffer(ctx,wall ? .68 : .43,(data,rate)=>{
-    let low=0
-    for(let i=0;i<data.length;i++){
-      const t=i/rate,noise=random()
-      low+=.16*(noise-low)
-      const thump=Math.sin(tau*(53*t+.78*(1-Math.exp(-80*t))))*Math.exp(-t*18)
-      const metal=wall
-        ? (.17*Math.sin(tau*667*t)+.1*Math.sin(tau*1042*t)+.08*Math.sin(tau*1640*t))*Math.exp(-t*9)
-        : (.27*Math.sin(tau*165*t)+.12*Math.sin(tau*307*t))*Math.exp(-t*16)
-      const gravel=low*(1.3+.6*Math.sin(t*157))*Math.exp(-t*12)
-      data[i]=Math.tanh(.85*thump+metal+gravel+noise*.56*Math.exp(-t*58))
-    }
-  })
+// Vite inlines these short recordings in the offline build. Decode once
+// per audio context, outside the real-time update loop.
+async function loadImpacts(ctx) {
+  const urls = {
+    thud:new URL('../assets/audio/thud.mp3',import.meta.url),
+    rail:new URL('../assets/audio/rail.mp3',import.meta.url),
+    crunch:new URL('../assets/audio/crunch.mp3',import.meta.url),
+    scrape:new URL('../assets/audio/scrape.mp3',import.meta.url)
+  }
+  const sounds={}
+  await Promise.all(Object.entries(urls).map(async ([name,url])=>{
+    const response=await fetch(url)
+    sounds[name]=await ctx.decodeAudioData(await response.arrayBuffer())
+  }))
+  return sounds
+}
+
+// Gentle contact gets a short, muted bump. Increase the amount of metal
+// and debris only as the speed into the surface rises.
+export function impactMix(strength,wall) {
+  const force=clamp((strength-.2)/.8)
+  const heavy=clamp((force-.39)/.61)
+  return {
+    thud:.25+force*.86,
+    rail:wall ? .91*force : .10*heavy,
+    crunch:heavy*(wall ? .12 : 1.1),
+    pitch:1.08-.28*force
+  }
 }
 
 export function raceAudio(ctx) {
@@ -72,7 +84,6 @@ export function raceAudio(ctx) {
 
   const exhaust=motorLoop(ctx,false),intake=motorLoop(ctx,true)
   const noise=buffer(ctx,1.5,data=>{for(let i=0;i<data.length;i++)data[i]=random()})
-  const rail=crash(ctx,true),body=crash(ctx,false)
   const splash=buffer(ctx,.65,(data,rate)=>{
     let wave=0
     for(let i=0;i<data.length;i++){
@@ -136,9 +147,29 @@ export function raceAudio(ctx) {
     }
   }
   const player=engine(false),opponent=engine(true),passing=engine(true)
-  const road=loop(noise,'lowpass',620),scrape=loop(noise,'bandpass',2050,1.6)
+  const road=loop(noise,'lowpass',620)
+  let impacts,scrape
+  loadImpacts(ctx).then(sounds=>{
+    impacts=sounds
+    scrape=loop(sounds.scrape,'lowpass',3800)
+  }).catch(error=>console.warn('Impact sounds unavailable',error))
   const skid=loop(noise,'bandpass',1260,14),turbo=loop(noise,'bandpass',2700,2.7)
   let splashed=false,audible=false,lastWall,lastContact,lastTime=-1
+  let lastHit=-Infinity,lastStrength=0
+  function impact(hit,wall,now) {
+    if(!impacts || now-hit.time>250)return
+    // Scrubbing along a barrier or another car should not retrigger a
+    // full crash on every physics contact. Let a harder new hit through.
+    if(now-lastHit<320 && hit.strength<lastStrength+.2)return
+    lastHit=now
+    lastStrength=hit.strength
+    const mix=impactMix(hit.strength,wall)
+    const pan=hit.side*.6
+    const pitch=mix.pitch+random()*.07
+    play(impacts.thud,pan*.65,mix.thud,pitch*.92)
+    if(mix.rail)play(impacts.rail,pan,mix.rail,pitch*1.06)
+    if(mix.crunch)play(impacts.crunch,pan,mix.crunch,pitch+random()*.06)
+  }
   function enable(on) {
     if(on===audible)return
     audible=on
@@ -146,9 +177,17 @@ export function raceAudio(ctx) {
   }
   function update(car) {
     if(!audible || car.time===lastTime)return
+    if(car.time<lastTime)lastHit=-Infinity
     lastTime=car.time
+    const wall=car.wall!==lastWall && car.wall
+    const contact=car.contact!==lastContact && car.contact
+    if(wall && (!contact || wall.strength>=contact.strength))impact(wall,true,car.time)
+    else if(contact)impact(contact,false,car.time)
+    lastWall=car.wall
+    lastContact=car.contact
     const speed=clamp(car.speed/75)
-    player(car,car.done ? .55*Math.exp(-1.1*car.airtime) : 1,0)
+    const duck=1-.44*lastStrength**2*clamp(1-(car.time-lastHit)/260)
+    player(car,car.done ? .55*Math.exp(-1.1*car.airtime) : duck,0)
     if(!car.done)splashed=false
     if(car.done && !splashed && flight(car).splash>=0){
       play(splash,0,1.35)
@@ -171,13 +210,7 @@ export function raceAudio(ctx) {
     road(car.done ? (splashed ? 0 : .32*speed) : .18*speed**1.5,1,0,380+speed*980)
     skid(car.done ? 0 : clamp((Math.abs(car.slip)-.11)*4)*speed*.27,1,0,900+speed*420)
     turbo(.19*clamp(car.boost*3),1,0,1300+speed*1400)
-    scrape(clamp(car.scrape*3)*speed*.47,1,Math.sign(car.x)*.75,900+speed*1900)
-    if(car.wall && car.wall!==lastWall && car.time-car.wall.time<250)
-      play(rail,car.wall.side*.65,.18+car.wall.strength*.76,.98+random()*.13)
-    if(car.contact && car.contact!==lastContact && car.time-car.contact.time<250)
-      play(body,car.contact.side*.7,.22+car.contact.strength*.85,.93+random()*.11)
-    lastWall=car.wall
-    lastContact=car.contact
+    scrape?.(clamp(car.scrape*3)*speed*.52,.85+speed*.52,Math.sign(car.x)*.7,2100+speed*4000)
   }
   return {enable,update}
 }

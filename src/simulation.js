@@ -99,7 +99,6 @@ export class Race {
     this.s=0
     this.x=0
     this.speed=0
-    this.drag=baseDrag
     this.slip=0
     this.yaw=0
     this.checkpoint=0
@@ -148,7 +147,7 @@ export class Race {
     this.boost=Math.max(0,this.boost-dt)
     this.impact=Math.max(0,this.impact-dt)
     const acceleration=brake?-38:gas?20*(1-.9*this.recovery):-6
-    this.speed=Math.max(0,this.speed+dt*(acceleration-this.drag*this.speed**2+(this.boost?35:0)))
+    this.speed=Math.max(0,this.speed+dt*(acceleration-baseDrag*this.speed**2+(this.boost?35:0)))
     const steer=Number(!!right)-Number(!!left)
     const turn=Math.min(1,this.speed/10)
     this.yaw+=(steer*turn*.94-this.yaw)*(1-Math.exp(-dt*10))
@@ -263,32 +262,6 @@ class Rival extends Race {
       }
     })
     this.corner = 0
-    this.pace = null
-  }
-
-  racePace(dt,player,target) {
-    // Track recent forward speed, so a wall hit or missed boost creates
-    // an opening without deciding the rest of the race.
-    const speed = player.speed*Math.cos(player.slip)
-    this.pace ??= speed
-    this.pace += (speed-this.pace)*(1-Math.exp(-dt/.26))
-    const lead = this.s-player.s
-    // Blend into the battle after launch, then release both cars for the sprint.
-    // Let crashes open a real gap before resuming adaptive pacing.
-    const lastCrash = Math.max(this.crash?.time ?? -Infinity,player.crash?.time ?? -Infinity)
-    const resume = smooth((this.time-lastCrash-450)/650)
-    const battle = resume*smooth((player.s-8)/29)*smooth((finish-80-this.s)/60)*smooth(this.pace/11)
-    // A small catch-up assist lets the rival recover even when both
-    // drivers are already flat out. It fades away before the final sprint.
-    this.drag = baseDrag*(1-.30*smooth((-1-lead)/11)*battle)
-    if (!battle) return target
-    const cornerPace = this.plan[this.corner]?.speed ?? 47
-    // Change how hard the rival attacks from one section to the next.
-    const goal = 5+(cornerPace-47)+5*Math.sin(this.s/78+this.cruise*2)
-    const chase = this.pace + Math.min(15,Math.max(-12,(goal-lead)*1.05))
-    const adjusted = Math.max(12,chase+(target-this.pace)*.14)
-    if (lead < -7) return Math.max(target,adjusted)
-    return target+(adjusted-target)*battle
   }
 
   step(dt, player) {
@@ -359,11 +332,8 @@ class Rival extends Race {
     line = Math.max(-limit+.45,Math.min(limit-.45,line))
     if (attack) target = this.cruise
     if (this.s>finish-140) target = 72
-    if (player && !player.done) target = this.racePace(dt,player,target)
-    else this.drag = baseDrag
     steer(this,line,correction)
-    const clear = !player || player.done || player.s<8
-    const boostRun = this.boost>0 && (clear || this.s-player.s < (player.boost ? 10 : 6))
+    const boostRun = this.boost>0
     this.input.gas = !avoidRearEnd && (boostRun || this.speed < target)
     this.input.brake = avoidRearEnd || (!boostRun && this.speed > target+5)
     super.step(dt,!!player)
