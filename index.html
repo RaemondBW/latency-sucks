@@ -16,6 +16,7 @@
         <div class="display">
           <canvas id="game" aria-label="Race the teal zero-lag AI and pass seven drivers on the San Francisco waterfront"></canvas>
           <div class="shade"></div>
+          <div id="impact" aria-hidden="true"></div>
           <div id="playerTag" class="driverTag" hidden>YOU <span></span></div>
           <div id="rivalTag" class="driverTag" hidden>RIVAL <span>0 ms</span></div>
           <header>
@@ -37,7 +38,7 @@
             <div id="timer">00:00.000</div>
             <div id="best">BEST <span>--:--.---</span></div>
           </div>
-          <div id="speed"><div><b>000</b> KM/H</div><div id="rev"></div></div>
+          <div id="speed"><div id="crash" hidden></div><div><b>000</b> KM/H</div><div id="rev"></div></div>
           <button id="drive"><span class="desktopHint">Hold <kbd>W</kbd> or <kbd>↑</kbd> to drive</span><span class="touchHint">Hold to drive</span></button>
           <div id="touch">
             <button data-key="left" aria-label="Left">‹</button><button data-key="right" aria-label="Right">›</button>

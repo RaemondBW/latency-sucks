@@ -128,7 +128,7 @@ export function raceAudio(ctx) {
         gear=next.gear
         shiftEnd=car.time+95
       }
-      const load=(throttle?1:.4)*(car.time<shiftEnd ? .35 : 1)
+      const load=(throttle ? 1-.9*car.recovery : .4)*(car.time<shiftEnd ? .35 : 1)
       const rev=next.rpm/8100
       const pitch=next.rpm/3000*(rival ? .93 : 1)*(1+.008*Math.sin(car.time*.045))
       pipes(level*(.19+load*.28),pitch,pan,380+rev*650+load*1250)

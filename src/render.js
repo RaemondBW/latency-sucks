@@ -79,7 +79,7 @@ export function createRenderer(canvas,tag,playerTag){
       look.lerp(player.car.position.clone().addScaledVector(camera.up,.65),T.MathUtils.smoothstep(race.airtime,0,1.4))
     }
     camera.lookAt(look)
-    camera.rotateZ(.024*race.yaw)
+    camera.rotateZ(.024*race.yaw+.028*race.recovery**3*Math.sin(race.time*.04))
     camera.fov=54+Math.min(8,speed*.112)+race.boost*4
     camera.updateProjectionMatrix()
     sky.position.copy(camera.position)

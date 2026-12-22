@@ -257,11 +257,11 @@ test('the AI commits to a pass and takes the open side of a boost',()=>{
   assert.ok(ai.boost && !ai.contact)
 })
 
-test('rear contact transfers speed, while cars in adjacent lanes pass cleanly',()=>{
+test('a hard rear-end hit penalizes the striking car and pushes the leader forward',()=>{
   const a=new Race(0),b=new Race(0)
   const limit=halfWidth-carHalfWidth
-  Object.assign(a,{s:100,speed:55})
-  Object.assign(b,{s:104,speed:30,x:3})
+  Object.assign(a,{s:100,speed:55,boost:.8})
+  Object.assign(b,{s:104,speed:30,x:3,boost:.8})
   resolveContact(a,b,limit)
   assert.equal(a.contact,null)
   b.x=0
@@ -269,7 +269,12 @@ test('rear contact transfers speed, while cars in adjacent lanes pass cleanly',(
   assert.equal(a.contact.front,1)
   assert.equal(b.contact.front,-1)
   assert.ok(b.s-a.s>=4.36 && b.speed>a.speed)
-  assert.equal(a.speed+b.speed,85)
+  assert.equal(b.speed,45.5)
+  assert.equal(b.crash,null)
+  assert.equal(b.boost,.8)
+  assert.ok(a.speed<26)
+  assert.equal(a.boost,0)
+  assert.equal(a.crash.lost,55-a.speed)
 })
 
 test('side contact pushes both cars apart without pushing a car through the wall',()=>{
@@ -281,6 +286,8 @@ test('side contact pushes both cars apart without pushing a car through the wall
   assert.ok(b.x<=limit && b.x-a.x>=2*carHalfWidth)
   assert.ok(a.contact.side>.9 && b.contact.side<-.9)
   assert.ok(a.slip<.08 && b.slip>0)
+  assert.equal(a.crash,null)
+  assert.equal(b.crash,null)
 })
 
 test('collision feedback waits for the delivered frame',()=>{
@@ -303,11 +310,12 @@ test('a wall hit slows the car once and continued contact scrapes',()=>{
   car.send('gas',true)
   car.step(1/physicsHz)
   const hit=car.wall
-  assert.ok(car.speed<30 && hit.side===-1 && car.scrape>0)
+  const after=car.speed
+  assert.ok(after<30 && hit.side===-1 && car.scrape>0)
   car.slip=-.1
   car.step(1/physicsHz)
   assert.equal(car.wall,hit)
-  assert.ok(car.speed>27)
+  assert.ok(Math.abs(car.speed-after)<.1)
 })
 
 test('engine revs drop on upshift without hunting between gears',()=>{
@@ -368,24 +376,79 @@ test('traffic collides with the player and with other drivers',()=>{
   }
 })
 
-test('the rival stays in contention through wall hits and loses its catch-up assist for the sprint',()=>{
+test('the rival can pull away during a crash, then resumes racing at close range',()=>{
   const d=new Drive(timing(manila,'remote'),()=>.5)
   const car=d.car,ai=car.rival
   car.send('gas',true)
-  const samples=[420,890,1360,1720]
-  let close=0,ticks=0
+  let hit,leadBefore,openedGap=false,rejoined=false,sprint=false
   for(let i=0;i<physicsHz*60 && !car.done && !ai.done;i++){
     d.step()
-    ticks++
-    const gap=Math.abs(car.s-ai.s)
-    if(gap<20)close++
-    if(car.s>=samples[0]){
-      assert.ok(gap<35,'gap at '+samples[0]+' m was '+gap)
-      samples.shift()
+    const lead=ai.s-car.s
+    if(!hit && car.crash){
+      hit=car.crash
+      leadBefore=lead
     }
-    if(ai.s>=finish-79)assert.equal(ai.drag,car.drag)
+    if(hit && car.time-hit.time<1000 && lead>leadBefore+10)openedGap=true
+    if(openedGap && Math.abs(lead)<10)rejoined=true
+    if(ai.s>=finish-79){
+      sprint=true
+      assert.equal(ai.drag,car.drag)
+    }
   }
-  assert.ok(car.wall)
-  assert.equal(samples.length,0)
-  assert.ok(close/ticks>.8)
+  assert.ok(openedGap && rejoined && sprint)
+})
+
+test('a direct wall hit costs much more than a scrape and briefly cuts power and boost',()=>{
+  const hit=slip=>{
+    const car=new Race(0)
+    Object.assign(car,{s:20,x:halfWidth-carHalfWidth,speed:55,slip,boost:.9})
+    car.send('gas',true)
+    car.step(1/physicsHz)
+    return car
+  }
+  const light=hit(.03),hard=hit(.35)
+  assert.ok(light.speed>45 && light.boost>0 && !light.crash)
+  assert.ok(hard.speed<13 && hard.crash.lost>42)
+  assert.equal(hard.boost,0)
+  assert.equal(hard.recovery,1)
+  const after=hard.speed
+  hard.send('left',true)
+  hard.step(1/physicsHz)
+  assert.ok(hard.yaw<0 && hard.speed-after<.02)
+  hard.send('left',false)
+  hard.x=0
+  hard.s=boosts[0]-.01
+  hard.step(1/physicsHz)
+  assert.equal(hard.boost,0)
+  for(let i=0;i<physicsHz;i++)hard.step(1/physicsHz)
+  assert.equal(hard.recovery,0)
+  hard.s=boosts[1]-.01
+  hard.x=0
+  hard.step(1/physicsHz)
+  assert.ok(hard.boost>0)
+})
+
+test('hard side impacts cost both cars speed and boost',()=>{
+  const a=new Race(0),b=new Race(0)
+  Object.assign(a,{s:10,x:-1.3,speed:50,slip:.25,boost:.6})
+  Object.assign(b,{s:10,x:1.3,speed:50,slip:-.25,boost:.6})
+  resolveContact(a,b,halfWidth-carHalfWidth)
+  for(const car of [a,b]){
+    assert.ok(car.speed<40 && car.recovery>0)
+    assert.equal(car.boost,0)
+  }
+})
+
+test('crash warning and recovery arrive on the same frame as the speed loss',()=>{
+  const d=new Drive(timing(manila,'remote'),()=>.5)
+  Object.assign(d.car,{s:20,x:halfWidth-carHalfWidth,speed:55,slip:.35})
+  d.car.send('gas',true)
+  d.step()
+  const hit=d.car.crash
+  assert.ok(hit)
+  assert.equal(d.screen.crash,null)
+  for(let i=0;i<physicsHz&&!d.screen.crash;i++)d.step()
+  assert.equal(d.screen.crash,hit)
+  assert.ok(d.screen.speed<13 && d.screen.recovery>.9)
+  assert.ok(d.screen.recovery>d.car.recovery)
 })

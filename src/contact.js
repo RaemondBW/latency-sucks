@@ -55,6 +55,24 @@ function separate(a,b,hit,limit) {
   b.s = Math.max(0,b.s+ds)
 }
 
+// A hard hit cuts boost and limits power briefly. Measure the whole speed
+// loss, including the impulse, so the feedback matches the speedometer.
+export function crash(car,before,loss,severity) {
+  if (car.crash && car.time-car.crash.time<250) return
+  car.speed*=1-loss
+  car.boost=0
+  car.crash={time:car.time,duration:350+650*severity,lost:Math.max(0,before-car.speed)}
+  car.impact=Math.max(car.impact,.35+.25*severity)
+}
+
+function carHit(car,before,front,closing) {
+  // Leave the car being rear-ended with the momentum it received. The
+  // striking car takes the heavier penalty. Side impacts affect both.
+  if(front<-.6 || closing<=8)return
+  const severity=Math.min(1,(closing-8)/20)
+  crash(car,before,(front>.6 ? .46 : .32)*severity,severity)
+}
+
 export function resolveContact(a,b,limit) {
   if (a.done || b.done || Math.abs(a.s-b.s)>5.2 || Math.abs(a.x-b.x)>5.2) return
   const hit = overlap(a,b)
@@ -64,6 +82,7 @@ export function resolveContact(a,b,limit) {
   if (closing>0) {
     // Equal masses with a small rebound. A glancing hit keeps most speed,
     // while a rear-end impact transfers momentum into the leading car.
+    const speedA=a.speed, speedB=b.speed
     const impulse = closing*.62
     applyImpulse(a,va,hit,-impulse)
     applyImpulse(b,vb,hit,impulse)
@@ -71,8 +90,11 @@ export function resolveContact(a,b,limit) {
       const strength = Math.min(1,.2+closing/16)
       a.contact = {time:a.time,strength,side:hit.x,front:hit.s}
       b.contact = {time:b.time,strength,side:-hit.x,front:-hit.s}
-      a.impact = b.impact = .15+.2*strength
+      a.impact = Math.max(a.impact,.15+.2*strength)
+      b.impact = Math.max(b.impact,.15+.2*strength)
     }
+    carHit(a,speedA,hit.s,closing)
+    carHit(b,speedB,-hit.s,closing)
   }
   // A deflection can rotate the footprints slightly. Recheck after it.
   separate(a,b,hit,limit)

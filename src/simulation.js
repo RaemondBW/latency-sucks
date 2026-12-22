@@ -1,4 +1,4 @@
-import {carHalfWidth,resolveContact} from './contact.js'
+import {carHalfWidth,resolveContact,crash} from './contact.js'
 
 // Median of 24 hourly WonderNetwork average pings to San Francisco, Dec 17–18, 2026.
 // The SF 5G preset uses an individual published SF → San Jose test (see README).
@@ -105,6 +105,7 @@ export class Race {
     this.checkpoint=0
     this.boost=0
     this.impact=0
+    this.crash=null
     this.wall=null
     this.contact=null
     this.scrape=0
@@ -112,6 +113,9 @@ export class Race {
     this.airtime=0
     this.landed=false
     this.mixed=false
+  }
+  get recovery(){
+    return this.crash ? Math.max(0,1-(this.time-this.crash.time)/this.crash.duration) : 0
   }
   changeDelay(ms){
     if(ms===this.delay)return
@@ -143,7 +147,7 @@ export class Race {
     const {gas,brake,left,right}=this.input
     this.boost=Math.max(0,this.boost-dt)
     this.impact=Math.max(0,this.impact-dt)
-    const acceleration=brake?-38:gas?20:-6
+    const acceleration=brake?-38:gas?20*(1-.9*this.recovery):-6
     this.speed=Math.max(0,this.speed+dt*(acceleration-this.drag*this.speed**2+(this.boost?35:0)))
     const steer=Number(!!right)-Number(!!left)
     const turn=Math.min(1,this.speed/10)
@@ -156,10 +160,14 @@ export class Race {
     if(Math.abs(this.x)>limit){
       this.x=Math.sign(this.x)*limit
       if(!this.scrape){
-        const strength=Math.min(1,.15+this.speed*(.12+Math.abs(Math.sin(this.slip)))/19)
-        this.wall={time:this.time,side:Math.sign(this.x),strength}
-        this.speed*=.68
-        this.impact=.32
+        // Speed into the rail matters more than speed along it.
+        const normal=this.speed*Math.abs(Math.sin(this.slip))
+        const severity=Math.min(1,normal/18)
+        const loss=.12+.66*severity**1.25
+        this.wall={time:this.time,side:Math.sign(this.x),strength:.2+.8*severity}
+        this.impact=.18+.14*severity
+        if(normal>=7)crash(this,this.speed,loss,severity)
+        else this.speed*=1-loss
       }
       this.scrape=.32
       this.slip=-Math.sign(this.x)*.13
@@ -169,7 +177,9 @@ export class Race {
   }
   progress(last){
     if(this.done)return
-    for(const pos of boosts)if(last<pos&&this.s>=pos&&Math.abs(this.x)<3.8)this.boost=1.05
+    if(!this.recovery && Math.abs(this.x)<3.8){
+      for(const pos of boosts)if(last<pos&&this.s>=pos)this.boost=1.05
+    }
     if(this.s>=splits[this.checkpoint])this.checkpoint++
     if(this.s>=finish){
       this.s=finish
@@ -264,7 +274,10 @@ class Rival extends Race {
     this.pace += (speed-this.pace)*(1-Math.exp(-dt/.26))
     const lead = this.s-player.s
     // Blend into the battle after launch, then release both cars for the sprint.
-    const battle = smooth((player.s-8)/29)*smooth((finish-80-this.s)/60)*smooth(this.pace/11)
+    // Let crashes open a real gap before resuming adaptive pacing.
+    const lastCrash = Math.max(this.crash?.time ?? -Infinity,player.crash?.time ?? -Infinity)
+    const resume = smooth((this.time-lastCrash-450)/650)
+    const battle = resume*smooth((player.s-8)/29)*smooth((finish-80-this.s)/60)*smooth(this.pace/11)
     // A small catch-up assist lets the rival recover even when both
     // drivers are already flat out. It fades away before the final sprint.
     this.drag = baseDrag*(1-.30*smooth((-1-lead)/11)*battle)
@@ -362,7 +375,7 @@ class Rival extends Race {
 function capture(car) {
   const {s,x,slip,speed,yaw,boost,impact,checkpoint,time,elapsed,done,input} = car
   return {s,x,slip,speed,yaw,boost,impact,checkpoint,time,elapsed,done,input:{...input},
-    wall:car.wall,contact:car.contact,scrape:car.scrape,airtime:car.airtime,landed:car.landed,
+    crash:car.crash,recovery:car.recovery,wall:car.wall,contact:car.contact,scrape:car.scrape,airtime:car.airtime,landed:car.landed,
     rival:car.rival && capture(car.rival),traffic:car.traffic?.map(capture),passed:car.passed,lastPass:car.lastPass}
 }
 

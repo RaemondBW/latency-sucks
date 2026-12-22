@@ -50,6 +50,9 @@ small{display:block;font-size:.91cqw;font-weight:700;letter-spacing:.14em}
 #best{font:500 1.05cqw 'IBM Plex Mono',monospace;color:#ffc18f;letter-spacing:.035em;margin-top:.26cqw}
 #best span{color:#fcf3ea}
 #speed{bottom:2.9cqw;right:2.9cqw;text-align:right;font-size:1.69cqw;line-height:.95}
+#impact{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 8cqw 1cqw #ff351dc7;opacity:0}
+#crash{position:absolute;bottom:calc(100% + .5em);right:0;white-space:nowrap;background:#9d2025ed;color:#fff7e9;padding:.38em .65em .52em;border-radius:.32em;overflow:hidden;font:700 max(11px,1.24cqw) 'Space Grotesk',sans-serif}
+#crash:after{content:'';position:absolute;left:0;bottom:0;width:100%;height:.18em;background:#ffcd78;transform-origin:left;transform:scaleX(var(--power))}
 #speed b{font-size:6.26cqw;font-weight:700;letter-spacing:-.035em;margin-right:.26cqw}
 #rev{display:flex;gap:.2cqw;transform:skewX(-20deg);margin-top:.72cqw}
 #rev i{width:.75cqw;height:.69cqw;border-radius:.06cqw;background:#ffffff59;box-shadow:0 1px 2px #12102355}

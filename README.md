@@ -21,7 +21,9 @@ The teal **RIVAL** starts beside you on your first throttle press. Only the two 
 
 The rival adapts to your recent speed and the gap between you. It eases off when far ahead and gets up to 30% less drag when chasing from behind. This assistance fades out before the final 80 m. Your own physics and latency stay the same.
 
-All nine cars can collide. A side hit can push you off a boost and a rear-end hit transfers speed to the car ahead. The gap, pass counter, engine sounds and impacts follow the same camera feed.
+All nine cars can collide. A hard wall hit can take away up to 78% of your speed. A heavy side impact slows both cars. If you rear-end a slower driver, you take the penalty and push them forward.
+
+Hard crashes cancel boost and reduce engine power for up to one second. You can still steer and brake. The red warning above the speedometer shows how much speed you lost, and the bar fills as power returns. Boost pads work again at full power. The rival briefly stops adjusting its pace after either of you crashes.
 
 The track ends in a ramp over the bay. Your clock and personal best lock at the line. Both times and your pass total appear after splashdown. Press **R** at any time to race again.
 

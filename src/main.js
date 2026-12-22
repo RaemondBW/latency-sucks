@@ -296,7 +296,16 @@ function hud(){
   $('#timer').textContent=format(drive.screen.elapsed)
   $('#speed b').textContent=String(Math.round(drive.screen.speed*3.6)).padStart(3,'0')
   $('#standings').hidden=!active
-  const {rival,s}=drive.screen
+  const {rival,s,crash,recovery,done}=drive.screen
+  const recovering=!done && recovery>0
+  $('#impact').style.opacity=recovering ? recovery**2 : 0
+  const warning=$('#crash')
+  warning.hidden=!recovering
+  if(recovering){
+    const lost=Math.round(crash.lost*3.6)
+    warning.textContent=lost ? 'CRASH  −'+lost+' KM/H' : 'POWER LIMITED'
+    warning.style.setProperty('--power',1-recovery)
+  }
   const lead=s-rival.s
   $('#gap').textContent=drive.screen.done?
     (!rival.done||rival.elapsed>drive.screen.elapsed?'You win!':rival.elapsed===drive.screen.elapsed?'Dead heat!':'Rival wins'):
