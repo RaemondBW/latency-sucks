@@ -43,9 +43,11 @@
             <div id="best">BEST <span>--:--.---</span></div>
           </div>
           <div id="speed"><div id="crash" hidden></div><div><b>000</b> KM/H</div><div id="rev"></div></div>
-          <button id="drive"><span class="desktopHint">Hold <kbd>W</kbd> or <kbd>↑</kbd> to launch</span><span class="touchHint">Hold to launch</span></button>
+          <button id="drive"><span class="desktopHint"></span><span class="touchHint"></span></button>
           <div id="touch">
-            <button data-key="left" aria-label="Left">‹</button><button data-key="right" aria-label="Right">›</button>
+            <div id="stick" role="slider" tabindex="0" aria-label="Steering" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0">
+              <span aria-hidden="true">‹</span><i></i><span aria-hidden="true">›</span>
+            </div>
             <button data-key="brake" aria-label="Brake">↓</button><button data-key="gas" aria-label="Accelerate">↑</button>
           </div>
           <div id="veil" hidden></div>

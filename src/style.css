@@ -76,7 +76,8 @@ kbd{display:inline-block;margin:0 .2cqw;background:#fff2dc;color:#271d32;min-wid
 .lamps i:after{content:'';display:block;height:100%;border-radius:50%;background:radial-gradient(#11091e4d 19%,transparent 30%) 0 0/.34em .34em,linear-gradient(#ffffff42,transparent 44%)}
 #signal{display:inline-block;margin-top:.38em;border-radius:.25em;background:#171426eb;color:#fff2d7;font:2em/1 'Racing Sans One';letter-spacing:.06em;padding:.2em .65em}
 #signal:empty{display:none}
-#startLights.go{--glow:#18ee92;--core:#c4ffca}
+#drive[data-prompt=retry],#drive[data-prompt=release]{color:#ffb480;border-color:#ff9152}
+#drive[data-prompt=go]{color:#92ffd1;border-color:#68ffb7}
 .go #signal{color:#68ffb7}
 #standings{top:2.5cqw;white-space:nowrap;text-align:center}
 #gap{display:inline-block;background:#18162dd9;border-radius:2em;padding:.38em .95em;color:#fff7ed;font-size:max(11px,1.25cqw)}
@@ -144,13 +145,18 @@ main.full :is(.led,.vents,.badge,.keyboard,.stand,.mouse){display:none}
 main.full:has(#veil:not([hidden])) .chin{display:none}
 @media(pointer:coarse){
  .desktopHint{display:none}.touchHint{display:block}
- #touch{display:flex;gap:1.2cqw;position:absolute;left:3%;right:3%;bottom:3%;pointer-events:none}
- #touch button{width:max(7cqw,42px);height:max(6cqw,40px);pointer-events:auto;touch-action:none;border:1px solid #fff6;background:#17162bc9;border-radius:1.4cqw;font-size:max(3.4cqw,24px)}
- #touch button:nth-child(3){margin-left:auto}
+ #touch{display:flex;align-items:center;gap:1.2cqw;position:absolute;left:3%;right:3%;bottom:3%;pointer-events:none}
+ #touch button{width:max(7cqw,42px);height:clamp(48px,8cqw,74px);pointer-events:auto;touch-action:none;border:1px solid #fff6;background:#17162bc9;border-radius:1.4cqw;font-size:max(3.4cqw,24px)}
+ #stick{--steer:0;position:relative;display:flex;align-items:center;justify-content:space-between;width:clamp(88px,25cqw,152px);height:clamp(48px,8cqw,74px);padding:0 2%;border:1px solid #fff6;border-radius:99px;pointer-events:auto;touch-action:none;background:linear-gradient(#131328ed,#302439eb);box-shadow:inset 0 3px 6px #08041999,0 2px 3px #10082050;color:#ffdabd;font-size:clamp(26px,4cqw,42px);line-height:1}
+ #stick:focus-visible{outline:2px solid #ffac66}
+ #stick span{pointer-events:none}
+ #stick i{position:absolute;left:calc(50% + var(--steer)*50%);transform:translateX(calc(-50% - var(--steer)*50%));height:92%;aspect-ratio:1;border-radius:50%;background:linear-gradient(#ffb276,#fa713b);border:2px solid #28192b;box-shadow:inset 0 1px 1px #ffdab9,inset 0 -3px 0 #c54521,0 2px 6px #100620aa;pointer-events:none}
+ #stick i:after{content:'';position:absolute;inset:30% 27% 34%;background:repeating-linear-gradient(90deg,#61293999 0 2px,transparent 2px 33%);border-radius:30%}
+ #touch button[data-key=brake]{margin-left:auto}
  #touch button:last-child{background:#ff7737;color:#271826}
  #touch button.pressed{background:#ffa265}
- #stats,#speed{bottom:calc(5% + max(6cqw,40px))}
- #drive{font-size:max(1.6cqw,14px);bottom:4.5%}
+ #stats,#speed{bottom:calc(5% + clamp(48px,8cqw,74px))}
+ #drive{font-size:clamp(11px,3cqw,16px);bottom:4.5%;min-height:40px;white-space:normal;width:min(33cqw,165px)}
  .tools button{min-width:34px;min-height:27px;font-size:13px}
  .chin{min-height:37px}
 }
@@ -196,6 +202,10 @@ main.full:has(#veil:not([hidden])) .chin{display:none}
 }
 #distance{position:absolute;bottom:4%;left:50%;transform:translateX(-50%);white-space:nowrap;font:500 max(12px,1.06cqw) 'IBM Plex Mono',monospace;background:#151324b8;padding:.5em 1em;border-radius:2em}
 @media(pointer:coarse){#distance{bottom:5%;font-size:clamp(9px,1.25cqw,16px);padding:.44em .55em}}
+@media(pointer:coarse) and (max-width:410px){
+ #distance{white-space:normal;text-align:center;width:28cqw}
+ #drive{width:28cqw}
+}
 @media(max-aspect-ratio:1/1) and (pointer:fine){
  #drive{font-size:3cqw;bottom:11%;padding:1.8cqw 2.5cqw}
  kbd{font-size:3cqw;line-height:4cqw;min-width:4cqw}

@@ -8,7 +8,8 @@ Race a zero-lag rival and overtake seven other AI drivers on a 1.8 km fictional 
 
 [Play Latency Sucks on GitHub Pages](https://raemond.com/latency-sucks/) in a WebGL 2 browser. To play offline, save the page as HTML only or open a local build of `dist/index.html`.
 
-- Hold **W**, **↑**, or the touch accelerator through the five red lights to launch on green. Keep holding to accelerate. Steer with **A/D** or **←/→**. Brake with **S** or **↓**.
+- Tap and release **W**, **↑**, or the touch accelerator to start the countdown. When all five red lights go out, press again and hold to accelerate. If you press too soon, release and press again.
+- Steer with **A/D** or **←/→**. On mobile, drag the left joystick sideways. Move it farther to turn harder and lift your thumb to center it. Brake with **S** or **↓**.
 - Press **R** to restart, **M** to mute or unmute, and **F** to toggle the enlarged view. Touch controls appear on phones. Audio starts on your first driving input and remembers your mute setting.
 - Select the location in the top right to pause and change city or delay mode. A change of settings during a run disqualifies it from personal bests.
 - The bottom readout estimates how far the car would move at its current speed during one response delay. Browser storage keeps best times for each location, mode and camera configuration, with one shared zero-lag baseline.
@@ -17,9 +18,9 @@ Race a zero-lag rival and overtake seven other AI drivers on a 1.8 km fictional 
 
 You drive the orange car. Seven AI drivers are already up the road, each with a different color, pace and preferred line. Some take the turquoise boost pads. The **PASSED** counter credits you once per driver when you clear their car. You can pass all seven in a clean run.
 
-The first throttle press starts the lights. After a short randomized pause on the fifth red light, the race clock, the teal **RIVAL** beside you and the seven drivers ahead all start on green, even if you released the throttle.
+The first throttle press starts the lights. After a short randomized pause on the fifth red light, the race clock, the teal **RIVAL** beside you and the seven drivers ahead all start at lights-out, even if you are still on the grid.
 
-In Remote mode, green travels through the car camera and video pipeline. When it reaches your screen, the game sends any held throttle through the control link and actuator. The opening gap shows the time between green and your car accelerating, including any time you waited to press the throttle. Hold through green in zero-lag mode for an even start.
+In Remote mode, the start signal travels through the car camera and video pipeline. Only a fresh accelerator press after lights-out reaches your screen can launch the car. The opening gap includes the video delay, your reaction time, the control link and the actuator. Even zero-lag mode requires a reaction.
 
 Only you and the rival race for the finish time. The rival has no simulated delay. It targets all four boosts, looks for passing lanes through traffic, and varies its passing distance and cornering line each run. Blue exhaust trails indicate a boost.
 

@@ -1,4 +1,4 @@
-import {flight,green} from './simulation.js'
+import {flight,lightsOut} from './simulation.js'
 
 // Speed at the top of each gear in m/s. Hysteresis keeps a steady throttle
 // near a shift point from flipping the gearbox back and forth.
@@ -186,7 +186,7 @@ export function raceAudio(ctx) {
     if(car.time<lastTime)lastHit=-Infinity
     lastTime=car.time
     if(car.lights && car.lights!==lastLight && car.elapsed<250){
-      play(signal,0,.46,car.lights===green ? 1.65 : 1)
+      play(signal,0,.46,car.lights===lightsOut ? 1.65 : 1)
     }
     lastLight=car.lights
     const wall=car.wall!==lastWall && car.wall

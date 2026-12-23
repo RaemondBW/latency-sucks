@@ -27,7 +27,7 @@ export const cameraDefaults = Object.freeze({
   fps: 30, readout: 10, encode: 30, buffer: 30, decode: 20, display: 8, actuator: 15
 })
 export const physicsHz = 240
-export const green = 6
+export const lightsOut = 6
 const lightInterval = 450
 
 // The camera samples actual simulation states. Half a frame is the average
@@ -119,8 +119,8 @@ export class Race {
   }
   get lights(){
     if(this.gridAt===null || this.time<this.gridAt)return 0
-    if(this.time>=this.start)return green
-    return Math.min(green-1,1+Math.floor((this.time-this.gridAt)/lightInterval))
+    if(this.time>=this.start)return lightsOut
+    return Math.min(lightsOut-1,1+Math.floor((this.time-this.gridAt)/lightInterval))
   }
   get recovery(){
     return this.crash ? Math.max(0,1-(this.time-this.crash.time)/this.crash.duration) : 0
@@ -131,11 +131,11 @@ export class Race {
     this.delay=ms
     for(const event of this.queue)event.at=event.sent+ms
   }
-  send(key,down,offsetMs=0){
+  send(key,value,offsetMs=0){
     if(this.done)return
     const sent=this.time+offsetMs
-    if(this.start===null&&key==='gas'&&down)this.start=sent
-    this.queue.push({key,down,sent,at:sent+this.delay})
+    if(this.start===null&&key==='gas'&&value)this.start=sent
+    this.queue.push({key,value,sent,at:sent+this.delay})
   }
   step(dt, paired=false){
     if(this.landed)return
@@ -147,8 +147,8 @@ export class Race {
       return
     }
     while(this.queue.length&&this.queue[0].at<=this.time){
-      const {key,down}=this.queue.shift()
-      this.input[key]=down
+      const {key,value}=this.queue.shift()
+      this.input[key]=value
     }
     if(this.start===null || this.time<this.start)return
     this.elapsed=Math.max(0,this.time-this.start)
@@ -157,7 +157,7 @@ export class Race {
     this.impact=Math.max(0,this.impact-dt)
     const acceleration=brake?-38:gas?20*(1-.9*this.recovery):-6
     this.speed=Math.max(0,this.speed+dt*(acceleration-baseDrag*this.speed**2+(this.boost?35:0)))
-    const steer=Number(!!right)-Number(!!left)
+    const steer=Math.max(-1,Math.min(1,Number(!!right)-Number(!!left)+(this.input.steer??0)))
     const turn=Math.min(1,this.speed/10)
     this.yaw+=(steer*turn*.94-this.yaw)*(1-Math.exp(-dt*10))
     const last=this.s
@@ -364,11 +364,11 @@ function capture(car) {
 export class Drive {
   constructor(profile, random = Math.random) {
     this.car = new Race(profile.command)
-    this.gridInputs = new Set()
-    this.greenTick = null
+    this.earlyGas = false
+    this.startTick = null
     this.car.rival = new Rival(random)
     this.car.traffic = field.map((spec,i)=>new Driver(spec,i,random))
-    this.countdown = (green-1)*lightInterval+600+random()*750
+    this.countdown = (lightsOut-1)*lightInterval+600+random()*750
     this.car.passed = 0
     this.car.lastPass = null
     this.cars = [this.car,this.car.rival,...this.car.traffic]
@@ -378,24 +378,18 @@ export class Drive {
     this.configure(profile)
   }
 
-  // Hold controls at the operator until green is visible. A press and
-  // release during the countdown must never become a queued launch.
-  send(key,down,offsetMs=0) {
-    if (!this.gridInputs) {
-      this.car.send(key,down,offsetMs)
+  send(key,value,offsetMs=0) {
+    // Gate the press on the delivered picture. Holding the pedal down
+    // across lights-out cannot queue a launch, even on a zero-lag link.
+    if (key==='gas' && (this.screen.lights!==lightsOut || this.earlyGas)) {
+      this.earlyGas=value
+      if (value && this.car.start===null) {
+        this.car.gridAt=this.car.time+offsetMs
+        this.car.start=this.car.gridAt+this.countdown
+      }
       return
     }
-    if (down) this.gridInputs.add(key)
-    else this.gridInputs.delete(key)
-    if (this.car.start===null && key==='gas' && down) {
-      this.car.gridAt=this.car.time+offsetMs
-      this.car.start=this.car.gridAt+this.countdown
-    }
-  }
-
-  releaseGrid(offsetMs=0) {
-    for (const key of this.gridInputs) this.car.send(key,true,offsetMs)
-    this.gridInputs=null
+    this.car.send(key,value,offsetMs)
   }
 
   configure(profile) {
@@ -419,9 +413,9 @@ export class Drive {
     for(const driver of car.traffic)driver.step(1/physicsHz)
     car.step(1/physicsHz,true)
     if (car.start!==null && car.time>=car.start) {
-      if (this.greenTick===null) this.greenTick=this.tick
+      if (this.startTick===null) this.startTick=this.tick
       if (car.launchDelay===null && car.input.gas && !car.input.brake) {
-        car.launchDelay=(this.tick-this.greenTick)*1000/physicsHz
+        car.launchDelay=(this.tick-this.startTick)*1000/physicsHz
       }
       for(let i=0;i<cars.length;i++){
         for(let j=i+1;j<cars.length;j++)resolveContact(cars[i],cars[j],limit)
@@ -442,11 +436,6 @@ export class Drive {
     if (this.screen.landed) return
     const {car,profile} = this
     this.tick++
-    // With a direct view, issue held controls at green itself. Zero lag
-    // then launches both cars on exactly the same physics tick.
-    if (!profile.fps && this.gridInputs && car.gridAt!==null && car.time+1000/physicsHz>=car.start) {
-      this.releaseGrid(Math.max(0,car.start-car.time))
-    }
     if (!car.landed) this.advanceCars()
     if (!profile.fps || car.start === null) return
 
@@ -460,9 +449,6 @@ export class Drive {
     while (this.frames.length && this.frames[0].arrives <= now) {
       this.screen = this.frames.shift().frame
     }
-    // The video path already includes sampling, encoding and delivery.
-    // The normal command queue adds the outbound leg exactly once.
-    if (this.gridInputs && this.screen.lights===green) this.releaseGrid()
   }
 
   // After the jump, finish the rival's run with any remaining traffic.

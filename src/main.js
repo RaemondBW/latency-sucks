@@ -1,6 +1,6 @@
 import './style.css'
 import {raceAudio} from './audio.js'
-import {Drive,field,routes,timing,carLink,cameraDefaults,physicsHz,green} from './simulation.js'
+import {Drive,field,routes,timing,carLink,cameraDefaults,physicsHz,lightsOut} from './simulation.js'
 import {createRenderer} from './render.js'
 
 const $=s=>document.querySelector(s)
@@ -62,6 +62,8 @@ for(const row of keys){
   }
   $('.keyboard').append(el)
 }
+// Include time since the last physics tick so a slow frame cannot erase input lag.
+const inputOffset=()=>Math.min(250,Math.max(0,performance.now()-previous))+debt*1000
 function press(source,key,down){
   if(!$('#veil').hidden||drive.car.done)return
   const active=()=>[...held.values()].includes(key)
@@ -69,12 +71,47 @@ function press(source,key,down){
   if(down)held.set(source,key)
   else held.delete(source)
   if(was===active())return
-  // Include time since the last physics tick so a slow frame cannot erase input lag.
-  drive.send(key,down,Math.min(250,Math.max(0,performance.now()-previous))+debt*1000)
+  drive.send(key,down,inputOffset())
   if(down)startSound()
   all('[data-key="'+key+'"]').forEach(el=>el.classList.toggle('pressed',down))
 }
+const stick=$('#stick')
+let steeringPointer=null,steeringValue=0
+function steerTo(value){
+  if(steeringValue===value)return
+  steeringValue=value
+  stick.setAttribute('aria-valuenow',value)
+  stick.style.setProperty('--steer',value/100)
+  drive.send('steer',value/100,inputOffset())
+}
+function moveStick(e){
+  if(e.pointerId!==steeringPointer)return
+  const {left,width}=stick.getBoundingClientRect()
+  const travel=(width-stick.querySelector('i').offsetWidth)/2
+  const x=(e.clientX-left-width/2)/travel
+  // A small dead zone lets the thumb rest on the control without steering.
+  const amount=Math.max(0,Math.min(1,(Math.abs(x)-.1)/.9))
+  steerTo(Math.sign(x)*Math.round(100*amount))
+}
+function centerStick(){
+  steeringPointer=null
+  steerTo(0)
+}
+stick.onpointerdown=e=>{
+  if(e.button!==0 || steeringPointer!==null || !$('#veil').hidden || drive.car.done)return
+  e.preventDefault()
+  steeringPointer=e.pointerId
+  stick.setPointerCapture(e.pointerId)
+  moveStick(e)
+}
+stick.onpointermove=moveStick
+stick.onlostpointercapture=stick.onpointercancel=stick.onpointerup=e=>{
+  if(e.pointerId===steeringPointer)centerStick()
+}
+stick.oncontextmenu=e=>e.preventDefault()
+
 function release(){
+  centerStick()
   for(const [source,key] of held)press(source,key,false)
   held.clear()
   all('.pressed').forEach(k=>k.classList.remove('pressed'))
@@ -290,20 +327,34 @@ const rev=Array.from({length:16},()=>{
   $('#rev').append(i)
   return i
 })
+const prompts={
+  start:['Tap <kbd>W</kbd> or <kbd>↑</kbd> to start','Tap to start'],
+  wait:['Wait for lights out','Wait for lights out'],
+  release:['Release the accelerator','Release ↑'],
+  retry:['Release and press again','Lift & press ↑'],
+  go:['Hold <kbd>W</kbd> or <kbd>↑</kbd> to go','Hold ↑ to go']
+}
 function hud(){
   const active=drive.car.start!==null
   const {lights,elapsed,launchDelay}=drive.screen
-  const go=lights===green
-  const showLights=!go || elapsed<1050
+  const go=lights===lightsOut
+  const showLights=launchDelay===null || elapsed<1050
   $('#startLights').hidden=!showLights
   if(showLights){
     $('#startLights').classList.toggle('go',go)
-    all('.lamps i').forEach((lamp,i)=>lamp.classList.toggle('lit',i<lights))
-    const label=go?'GO!':lights===green-1?'SET':lights?'READY':''
+    all('.lamps i').forEach((lamp,i)=>lamp.classList.toggle('lit',!go && i<lights))
+    const label=go?'GO!':lights===lightsOut-1?'SET':lights?'READY':''
     if($('#signal').textContent!==label)$('#signal').textContent=label
   }
   const holding=[...held.values()].includes('gas')
-  $('#drive').style.visibility=active && (holding || launchDelay!==null)?'hidden':''
+  const button=$('#drive')
+  button.style.visibility=launchDelay!==null || (holding && !drive.earlyGas)?'hidden':''
+  const prompt=!active?'start':drive.earlyGas?(go?'retry':'release'):go?'go':'wait'
+  if(button.dataset.prompt!==prompt){
+    button.dataset.prompt=prompt
+    $('.desktopHint').innerHTML=prompts[prompt][0]
+    $('.touchHint').textContent=prompts[prompt][1]
+  }
   $('#timer').textContent=format(drive.screen.elapsed)
   $('#speed b').textContent=String(Math.round(drive.screen.speed*3.6)).padStart(3,'0')
   $('#standings').hidden=showLights
