@@ -30,7 +30,7 @@ All nine cars can collide. A hard wall hit can take away up to 78% of your speed
 
 Hard crashes cancel boost and reduce engine power for up to one second. You can still steer and brake. The red warning above the speedometer shows how much speed you lost, and the bar fills as power returns. Boost pads work again at full power.
 
-The track ends in a ramp over the bay. Your clock and personal best lock at the line. Both times and your pass total appear after splashdown. Press **R** at any time to race again.
+The track ends in a ramp over the bay. Your results appear as soon as you cross the line. The jump and splash play behind the results, and a trailing rival’s time fills in when it finishes. Press **R** or select **Race again** to restart immediately.
 
 ## What the delay means
 

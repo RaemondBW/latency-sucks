@@ -105,6 +105,9 @@ test('the delayed camera follows the jump while the race clock stays frozen',()=
   assert.ok(d.screen.done)
   assert.equal(d.screen.elapsed,finishTime)
   assert.equal(d.screen.s,finish)
+  const result=d.result()
+  assert.equal(result.player,finishTime)
+  assert.ok(result.margin<0)
   assert.ok(d.screen.airtime<d.car.airtime)
   for(let i=0;i<physicsHz;i++)d.step()
   assert.ok(flight(d.screen).y>height(finish))
@@ -112,7 +115,35 @@ test('the delayed camera follows the jump while the race clock stays frozen',()=
   assert.ok(d.screen.landed)
   assert.ok(Math.abs(flight(d.screen).y)<1e-6)
   assert.equal(d.screen.elapsed,finishTime)
+  assert.deepEqual(d.result(),result)
   assert.equal(d.frames.length,0)
+})
+
+test('a win shows at the line without skipping the jump, even if the rival finishes after splashdown',()=>{
+  for(const mode of ['zero','remote']){
+    for(const gap of [45,480]){
+      const d=new Drive(timing(manila,mode),()=>.5)
+      Object.assign(d.car,{s:finish-1,speed:55})
+      Object.assign(d.car.rival,{s:finish-gap,speed:55})
+      d.car.send('gas',true)
+      for(let i=0;i<physicsHz && !d.screen.done;i++)d.step()
+      assert.ok(d.screen.done && d.screen.airtime<.04)
+      const player=d.screen.elapsed
+      const before=d.car.airtime
+      assert.deepEqual(d.result(),{player,ai:null,margin:null})
+      assert.equal(d.car.airtime,before)
+      assert.ok(!d.car.rival.done)
+      for(let i=0;i<physicsHz*12 && !d.screen.rival.done;i++)d.step()
+      assert.equal(d.screen.landed,gap===480)
+      const result=d.result()
+      assert.equal(result.player,player)
+      assert.ok(result.ai>player && result.margin===result.ai-player)
+      for(let i=0;i<physicsHz*6 && !d.complete;i++)d.step()
+      assert.ok(d.complete)
+      assert.deepEqual(d.result(),result)
+      assert.equal(d.frames.length,0)
+    }
+  }
 })
 
 test('every control edge is delayed, including the offset since the last frame',()=>{

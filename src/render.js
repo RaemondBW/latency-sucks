@@ -81,6 +81,12 @@ export function createRenderer(canvas,tag,playerTag){
     camera.lookAt(look)
     camera.rotateZ(.024*race.yaw+.028*race.recovery**3*Math.sin(race.time*.04))
     camera.fov=54+Math.min(8,speed*.112)+race.boost*4
+    // Ease the landing into the open space next to the finish panel.
+    if(race.done){
+      const shift=T.MathUtils.smoothstep(race.airtime,0,.65)
+      const vertical=window.matchMedia('(max-aspect-ratio:1/1)').matches
+      camera.setViewOffset(w,h,vertical?0:-w*.18*shift,vertical?-h*.18*shift:0,w,h)
+    }else if(camera.view?.enabled)camera.clearViewOffset()
     camera.updateProjectionMatrix()
     sky.position.copy(camera.position)
     renderer.render(scene,camera)

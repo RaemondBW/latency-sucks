@@ -127,15 +127,32 @@ h2{font:1.8em/1 'Racing Sans One';margin:0}
 .details{border-top:1px solid #ffffff24;margin-top:.6em;padding-top:.9em;line-height:1.5;font-size:.9em;color:#c6bfd1}
 .details div{color:#fff4e6;margin-bottom:.5em}
 .details a{color:#ffad79}
-#result,#failure{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;padding:2em;width:min(27em,94%);max-height:96%}
-#result small{color:#ffac78;font-size:.8em}
-#result h2{font-size:3em;margin:.28em 0}
-#times{display:flex;justify-content:space-evenly;gap:1em;border-block:1px solid #ffffff20;padding-block:.96em;margin-top:1em}
+#failure{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;padding:2em;width:min(27em,94%);max-height:96%}
+/* Leave the landing in view beside the score, or below it on phones. */
+.display:has(#result:not([hidden])) :is(header,#touch,#stats,#speed,#standings,.driverTag,#flash,#impact){display:none}
+#veil:has(~ #result:not([hidden])){backdrop-filter:none;background:linear-gradient(90deg,#100c2055,transparent 60%)}
+#result{left:3%;top:50%;transform:translateY(-50%);width:min(35%,28em);max-height:94%;padding:1.55em;text-align:center;background:#19172bec;backdrop-filter:blur(6px);font-size:clamp(11px,1.28cqw,21px)}
+#result small{display:block;color:#ffac78;font-size:.8em;letter-spacing:.08em}
+#result h2{font-size:2.75em;margin:.25em 0}
+#times{display:flex;justify-content:space-evenly;gap:1em;border-block:1px solid #ffffff20;padding-block:.9em;margin-top:1em}
 #times strong{font-size:2.2em}
 #times div:last-child small{color:#65ecdc}
 #margin{color:#ded7ed;font:500 .95em 'IBM Plex Mono',monospace}
 #result p{color:#cfcadd}
-#result button{padding:.88em 1.1em;border-radius:.57em}
+#result button{padding:.88em .95em;border-radius:.57em}
+@media(orientation:landscape) and (max-height:520px){
+ #result{width:39%;padding:1em;font-size:clamp(11px,1.6cqw,14px)}
+ #result button{padding-inline:.7em}
+}
+@media(max-aspect-ratio:1/1){
+ #result{top:2.5%;left:3%;width:94%;transform:none;padding:.85em;border-radius:1em;font-size:clamp(11px,min(3.55cqw,1.7dvh),17px)}
+ #result>small{display:none}
+ #result h2{font-size:2.15em;margin:0 0 .18em}
+ #times{padding-block:.4em;margin-top:.55em}
+ #times strong{font-size:1.9em}
+ #result p{margin:.6em 0}
+ #result button{padding-block:.8em}
+}
 #touch,.touchHint{display:none}
 main.full .rig{transform:none;width:100vw}
 main.full .monitor{padding:0;border-radius:0;box-shadow:none}

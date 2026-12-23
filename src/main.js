@@ -150,16 +150,17 @@ function crossLine(){
   if(record)storage.set(bestKey(),drive.car.elapsed)
   showBest()
   $('#result p').textContent=drive.car.mixed?'Mixed settings · Unranked':route.city+' · '+ms(route)+' ms · '+(record?'Personal best':'Best '+format(prev))
-}
-function finishRun(){
-  const {player,ai,margin}=drive.result()
-  $('#result h2').textContent=margin>0?'You win!':margin<0?'Rival wins':'Dead heat!'
-  const gap=margin===0?'Same finish time':(Math.abs(Math.floor(player)-Math.floor(ai))/1000).toFixed(3)+' s apart'
-  $('#margin').textContent=gap+' · '+drive.screen.passed+'/'+field.length+' passed'
-  $('#times div:first-child strong').textContent=format(player)
-  $('#times div:last-child strong').textContent=format(ai)
+  showResult()
   $('#veil').hidden=$('#result').hidden=false
   $('#again').focus({preventScroll:true})
+}
+function showResult(){
+  const {player,ai,margin}=drive.result()
+  $('#result h2').textContent=margin===null || margin>0?'You win!':margin<0?'Rival wins':'Dead heat!'
+  const gap=margin===null?'Rival on track':margin===0?'Same finish time':(Math.abs(Math.floor(player)-Math.floor(ai))/1000).toFixed(3)+' s apart'
+  $('#margin').textContent=gap+' · '+drive.screen.passed+'/'+field.length+' passed'
+  $('#times div:first-child strong').textContent=format(player)
+  $('#times div:last-child strong').textContent=ai===null?'--:--.---':format(ai)
 }
 function openMenu(){
   release()
@@ -385,8 +386,12 @@ function hud(){
 function frame(now){
   const dt=Math.min(.25,(now-previous)/1000)
   previous=now
-  if($('#veil').hidden&&!document.hidden){
+  // Only settings pause playback. The result panel stays interactive
+  // while the delivered camera and audio follow the jump.
+  const playing=!document.hidden && $('#routes').hidden && $('#camera').hidden
+  if(playing && !drive.complete){
     const lastFrame=drive.screen
+    const rivalDone=lastFrame.rival.done
     const passes=lastFrame.passed
     const prev=lastFrame.checkpoint,boost=lastFrame.boost,done=lastFrame.done
     debt+=Math.max(0,dt)
@@ -394,9 +399,11 @@ function frame(now){
       drive.step()
       debt-=1/physicsHz
     }
-    if(!done&&drive.screen.done){
-      crossLine()
-      flashUntil=0
+    if(drive.screen.done){
+      if(!done){
+        crossLine()
+        flashUntil=0
+      }else if(!rivalDone && drive.screen.rival.done)showResult()
     }else if(prev!==drive.screen.checkpoint||(!boost&&drive.screen.boost)){
       $('#flash').textContent=drive.screen.boost?'BOOST':'CHECKPOINT  0'+drive.screen.checkpoint
       flashUntil=drive.screen.time+900
@@ -406,12 +413,11 @@ function frame(now){
     }
     if(drive.car.start!==null){
       if(!drive.profile.fps || drive.screen!==lastFrame)dirty=true
-      hud()
+      if(!done)hud()
     }
-    if(drive.screen.landed)finishRun()
   }
   if(audio){
-    audio.enable(sound && $('#veil').hidden && !document.hidden)
+    audio.enable(sound && playing && !drive.screen.landed)
     audio.update(drive.screen)
   }
   if(dirty&&render){render(drive.screen);dirty=false}

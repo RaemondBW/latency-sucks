@@ -432,11 +432,15 @@ export class Drive {
     }
   }
 
+  get complete() {
+    return this.screen.landed && this.screen.rival.done
+  }
+
   step() {
-    if (this.screen.landed) return
+    if (this.complete) return
     const {car,profile} = this
     this.tick++
-    if (!car.landed) this.advanceCars()
+    if (!car.landed || !car.rival.done) this.advanceCars()
     if (!profile.fps || car.start === null) return
 
     // Keep the receiver clock ticking after the car crosses the finish until
@@ -444,18 +448,18 @@ export class Drive {
     const now = this.tick * 1000 / physicsHz
     if (!this.finalCaptured && this.tick % (physicsHz / profile.fps) === 0) {
       this.frames.push({arrives: now + profile.delivery, frame: capture(car)})
-      this.finalCaptured = car.landed
+      this.finalCaptured = car.landed && car.rival.done
     }
     while (this.frames.length && this.frames[0].arrives <= now) {
       this.screen = this.frames.shift().frame
     }
   }
 
-  // After the jump, finish the rival's run with any remaining traffic.
+  // Reading the score must never advance the jump or reveal a future frame.
   result() {
-    if (!this.screen.done) return null
-    const {rival,elapsed} = this.car
-    while (!rival.done) this.advanceCars()
+    const {done,rival,elapsed} = this.screen
+    if (!done) return null
+    if (!rival.done) return {player:elapsed, ai:null, margin:null}
     return {player:elapsed, ai:rival.elapsed, margin:rival.elapsed-elapsed}
   }
 }
